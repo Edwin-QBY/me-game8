@@ -9,7 +9,11 @@
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 body{background:#050b12;color:#d7e0ea;font-family:"Segoe UI","Microsoft JhengHei",system-ui,sans-serif;font-size:13px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #app{display:flex;flex-direction:column;height:100%}
-#topbar{height:42px;background:#0d151d;border-bottom:1px solid #1c2836;display:flex;align-items:center;gap:12px;padding:0 12px;flex-shrink:0;font-size:12px;overflow-x:auto;white-space:nowrap}
+#topbar>span:not(.sp){flex:0 1 auto;min-width:0;overflow:hidden}
+#topbar b{display:inline-block;min-width:3ch}
+#topbar button{flex:0 0 auto}
+#topbar .sp{min-width:6px}
+#topbar{height:42px;background:#0d151d;border-bottom:1px solid #1c2836;display:flex;align-items:center;gap:12px;padding:0 12px;flex-shrink:0;font-size:12px;overflow:hidden;white-space:nowrap}
 #topbar .brand{font-weight:700;letter-spacing:2px;color:#5fb0ff}
 #topbar b{color:#fff}
 #topbar .sp{flex:1}
@@ -21,10 +25,13 @@ button.pri{background:#1d4f7c;border-color:#2e79b8;color:#dff0ff}
 button.pri:hover{background:#25679d}
 button.danger{background:#5c2323;border-color:#8a3838}
 #main{flex:1;display:flex;min-height:0}
+#sidebar.collapsed{width:0!important;padding:0!important;border:none!important;overflow:hidden!important}
+#sideTab{position:absolute;left:0;top:10px;z-index:5;background:rgba(13,21,29,.92);border:1px solid #2a3b4d;border-left:none;color:#9fc4e6;border-radius:0 6px 6px 0;padding:8px 7px;font-size:13px;cursor:pointer;line-height:1}
+#sideTab:hover{background:#17283a}
 #sidebar{width:340px;background:#0a1017;border-right:1px solid #1c2836;overflow-y:auto;padding:8px;flex-shrink:0}
 #sidebar::-webkit-scrollbar{width:6px}
 #sidebar::-webkit-scrollbar-thumb{background:#233140;border-radius:3px}
-#canvasWrap{flex:1;position:relative;min-width:0;touch-action:none}
+#canvasWrap{flex:1;position:relative;min-width:0;touch-action:none;background:linear-gradient(#071827,#040b12)}
 canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 canvas.drag{cursor:grabbing}
 #log{height:84px;background:#050a0e;border-top:1px solid #1c2836;padding:5px 12px;overflow-y:auto;font-size:11px;font-family:ui-monospace,monospace;color:#7d93a8;flex-shrink:0;line-height:1.5}
@@ -73,11 +80,13 @@ canvas.drag{cursor:grabbing}
     <span>資源 <b id="uiRes">0</b></span>
     <span>Tick <b id="uiTick">0</b></span>
     <span>領土 <b id="uiNodes">0</b></span>
+    <span>人口 <b id="uiPop">0</b></span>
     <span id="uiForce"></span>
     <span id="uiAI"></span>
     <span id="uiStatus"></span>
     <span class="sp"></span>
-    <button id="btnFx">特效:開</button>
+    <button id="btnSide">◀ 收合面板</button>
+    <button id="btnSet">⚙ 設定</button>
     <button id="btnSpeed">速度 1x</button>
     <button id="btnPause">暫停</button>
     <button id="btnNew" class="danger">新遊戲</button>
@@ -95,11 +104,19 @@ canvas.drag{cursor:grabbing}
         陸軍走陸路，海軍走海域(深藍小節點)，空軍可飛往航程內任意節點<br>
         空軍離開己方機場/航母會持續損耗燃料<br>
         海軍可炮擊與港口相連的岸上敵軍，並遭岸防反擊<br>
-        <span style="color:#a8d98a">反坦克導彈剋載具</span> · <span style="color:#ffd166">炮兵殺傷步兵</span> · <span style="color:#a9b6ff">防空/戰鬥機剋空中</span> · <span style="color:#7fd3f0">潛艦剋艦船，驅逐艦反潛</span><br>
-        炮兵、潛艦較不易被擊中；工程車削弱守方加成；無人機提升命中；卡車緩解斷補
+        <b style="color:#a8d98a">按目標分類戰鬥</b>：火力只打得到它能打的類別（步兵/裝甲/空中/艦船），例如步槍打不到飛機、防空打不到坦克；對方沒有的類別，該火力就浪費<br>
+        <b style="color:#ffd166">前後排</b>：步兵坦克在前；炮兵、防空、補給在後，前排被打穿前不易被普通火力擊中；轟炸機、直升機、戰鬥機、火箭炮、自行炮、艦炮可越過前排直擊後排<br>
+        <b style="color:#7fd3f0">地形</b>：坦克/裝甲車平原強、山地城市弱；步兵山地城市更強<br>
+        <b style="color:#ff9a9a">空軍第二層</b>：<b>制空權</b>＝戰鬥機(半徑約480)與防空車(約260)的掩護，有制空的一方才能調動附近機場的轟炸機/直升機支援地面戰；無制空的轟炸機火力打折。闖入敵境的飛機會被範圍內的戰鬥機/防空自動攔截。<b>封鎖</b>＝轟炸機停在敵方節點上，該節點退出補給網（斷補給、火力降、行軍慢）。<b>空降</b>＝運輸機載傘兵(每架12)，飛抵敵方/中立節點自動降落佔領。步兵/機槍/步戰車只打得到直升機與無人機，打不到戰鬥機/轟炸機/運輸機。直升機專打裝甲，機動快，但怕防空與機槍。<br>
+        <b style="color:#9fe0a0">視野與戰爭迷霧</b>：開局只看得到自己部隊所在點＋外延一格（含己方領土），其餘灰黑未探索；走過的地方變成「已探索」（只顯示最後所知的歸屬，看不到敵軍）；<b>敵軍只有在你的視野內才看得見</b>。視野：地面部隊1格、山地+1；<b>偵察車/無人機3格</b>、狙擊/防空雷達2格、戰鬥機/航母3格、其他飛機/艦船2格。炮兵與空襲<b>必須看得見目標</b>才能開火，所以偵察決定遠程火力能否發揮。交戰節點即使在迷霧中也會閃紅圈（聽到炮聲）。<br>
+        <b style="color:#e3c070">工程與彈藥</b>：<b>工程車</b>停在己方補給節點自動築防（Lv1~3，每級+12%防禦，節點旁金色小方塊）；參與進攻時逐步拆除敵方工事並使守方優勢減半。每支陸軍有<b>彈藥</b>：交戰/炮擊消耗（炮兵更多、單位越多越多），補給區內自動回復；彈藥歸零火力降為25%，低於20%降為70%。<b>卡車</b>擴大彈藥容量（每輛+10），並在同節點為友軍部隊持續補彈（即使在補給區外）。<br>
+        <b style="color:#7fd3f0">海軍第三層</b>：島嶼之間<b>沒有陸路</b>，只能靠運輸艦登陸或運輸機空降。運輸艦(每艘載24人口)停在己方港口外海→按「裝載港口陸軍」→航行到目標海岸外海→按「登陸」。登陸敵/中立海岸時：海上有驅逐艦/巡洋艦護航、空中有戰鬥機/防空制空，缺一各損失約30%並混亂數回合，兩者皆無損失約60%。<b>海上封鎖</b>：敵方武裝艦隊駐守海域，會使相連的海岸節點收入降為40%，並切斷島嶼的海運補給。<b>潛艦隱身</b>：只有驅逐艦、直升機能發現並攻擊它；沒有它們時，水面艦和飛機都打不到潛艦。<b>航母</b>是移動機場：半徑約2.5格內的己方飛機可回復燃料（青色虛線圈）。<br>
+        <b style="color:#ffb36b">射程與包圍</b>：步兵/坦克/戰車要走到同一節點才交戰；<b>迫擊炮1格、自行炮2格、火箭炮3格</b>（沿陸路相隔節點數），<b>直升機1格、轟炸機2格</b>（轟炸機仍受制空影響）可從原地打擊射程內的敵軍，選中部隊時射程內節點以橙圈標示。遠程火力不會被近戰還擊，但敵方炮兵在射程內會互相對轟，空襲會被目標節點的防空反擊。已陷入近戰的部隊改為在原節點交戰。<br>
+        <b style="color:#ffd166">空中加油機</b>：編入同一空軍部隊，每架覆蓋4架飛機，完全覆蓋時飛行/滯空燃料消耗 -65%（加油機被擊落則覆蓋下降）<br>
+        <b style="color:#a9b6ff">行軍速度</b>：整支部隊取最慢單位的速度；步兵靠 裝甲運兵車(載8)/步戰車(載6)/卡車(載10) 載滿後才能以載具速度行進，否則全隊步行
       </div></div>
     </div>
-    <div id="canvasWrap"><canvas id="cv"></canvas></div>
+    <div id="canvasWrap"><canvas id="cv"></canvas><button id="sideTab" title="收合/展開左側面板">◀</button></div>
   </div>
   <div id="log"></div>
 </div>
@@ -118,11 +135,13 @@ canvas.drag{cursor:grabbing}
 
 <div id="setupModal" class="modal" style="display:none"><div class="modal-content">
   <h3>新遊戲設定</h3>
+  <div class="row"><span>模式</span><span><label style="cursor:pointer"><input type="radio" name="gmode" value="play" checked style="width:auto;margin:0 4px 0 0;padding:0;display:inline"> 自己下場</label>&nbsp;&nbsp;<label style="cursor:pointer"><input type="radio" name="gmode" value="spec" style="width:auto;margin:0 4px 0 0;padding:0;display:inline"> AI 觀戰</label></span></div>
   <div class="row"><span>AI 對手數量：<b id="aiCntLbl" style="color:#ffd166">3</b></span>
     <input type="range" id="aiCnt" min="1" max="20" value="3" style="width:170px;padding:0;border:0;background:none;margin:0"></div>
-  <div style="font-size:11px;color:#7d93a8;margin:10px 0">按「生成地圖」後，在地圖上點擊任意陸地節點作為你的起始落點。AI 會自動散佈在離你最遠的位置。</div>
+  <div id="setupHint" style="font-size:11px;color:#7d93a8;margin:10px 0">按「生成地圖」後，在地圖上點擊任意陸地節點作為你的起始落點。AI 會自動散佈在離你最遠的位置。開局只看得到自己部隊所在點與外延一格，其餘為戰爭迷霧。</div>
   <div class="row"><button id="setupCancel" onclick="closeSetup()">取消</button><button class="pri" onclick="confirmSetup()">生成地圖</button></div>
 </div></div>
+<div id="specPanel" style="display:none;position:fixed;top:64px;right:18px;z-index:800;background:rgba(10,20,30,.94);border:1px solid #2e79b8;border-radius:6px;padding:10px 12px;font-size:12px;width:230px"></div>
 <div id="toast" style="display:none;position:fixed;top:60px;left:50%;transform:translateX(-50%);background:#173347;border:1px solid #2f78ad;color:#fff;padding:10px 22px;border-radius:6px;z-index:900;font-size:14px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.6)"></div>
 
 <script>
@@ -131,38 +150,59 @@ canvas.drag{cursor:grabbing}
 /* ============================================================
    常數
    ============================================================ */
-const WORLD = 4000;
+const WORLD_W = 6400, WORLD_H = 3200, MAP_ASPECT = 2;
 const TICK_MS = 700;
 const DMG_K = 0.45;
-const TARGET_LAND = 330;
-const TARGET_SEA = 120;
+const TARGET_LAND = 1000;
+const TARGET_SEA = 220;
 const SPD = {land:26, sea:40, air:95};     // 世界像素 / tick
 const AIR_RANGE = 650;
+const HIGH={fighter:1,bomber:1,transport:1,tanker:1};   // 高空固定翼：步兵輕武器打不到
+const CAS={bomber:1,heli:1};                 // 受制空權影響的對地攻擊機
+const PARA_CAP=12;
+const POP_DEBT=12;                 // 人口軟上限：最多可赤字 12
+const FORT_MAX=3, FORT_K=0.12;   // 工事等級上限 / 每級增加的防禦
+const VIS={nsub:1,drone:3,recon:3,sniper:2,sam:2,fighter:3,bomber:2,heli:2,destroyer:2,cruiser:3,missileboat:2,carrier:3,sub:1};
+const SHIP_CAP=24;      // 每艘運輸艦可載的人口值
+const CARR_R=260;       // 航母延伸的空軍燃料回復範圍（世界單位，約2.5格）
+const TANK_CAP=4, TANK_SAVE=0.65;             // 每架加油機覆蓋4架飛機；完全覆蓋時燃料消耗降 65%                           // 每架運輸機載傘兵數
+const RNG={mortar:1,spg:2,mlrs:3};            // 地面火力射程（格數＝沿陸路相隔的節點數）
+const NRNG={destroyer:1.5,missileboat:3,cruiser:2.5};   // 艦艇射程（格，可打擊海面與沿岸）
+const ARNG={heli:1,bomber:2}, CELL=100;       // 空軍射程（格），1格≈100世界單位
+const RANGED_K=0.55;                          // 間接火力相對近戰的效率
+const R_FGT=480, R_SAM=260, R_CAS_B=380, R_CAS_H=520;
+const FUEL_FLY=4, FUEL_IDLE=2.5, FUEL_REFILL=3;
 
 /* v = 對 [軟目標, 硬目標(裝甲), 空中, 艦船] 的火力；cls = 被當作哪一類目標；ex = 被擊中權重（越低越難被打） */
 const EQ = {
-  rifle:   {name:'步槍班',    dom:'land', cls:'s', v:[3,0.3,0,0],   cost:10, cat:'輕武器', fx:'bullet'},
-  mg:      {name:'機槍組',    dom:'land', cls:'s', v:[5,1,1,0],     cost:20, cat:'輕武器', fx:'bullet'},
-  atgm:    {name:'反坦克導彈', dom:'land', cls:'s', v:[0.5,6,0,1],   cost:30, cat:'輕武器', fx:'missile'},
-  sniper:  {name:'狙擊組',    dom:'land', cls:'s', v:[4,2,0,0],     cost:25, cat:'輕武器', fx:'sniper', ex:0.8},
-  mortar:  {name:'迫擊炮',    dom:'land', cls:'s', v:[4,1,0,0],     cost:20, cat:'輕武器', fx:'shell',  ex:0.6},
-  mbt:     {name:'主戰坦克',  dom:'land', cls:'h', v:[4,7,0,0],     cost:60, cat:'載具',   fx:'cannon'},
-  ifv:     {name:'步戰車',    dom:'land', cls:'h', v:[4,3,1,0],     cost:40, cat:'載具',   fx:'cannon'},
-  apc:     {name:'裝甲運兵車', dom:'land', cls:'h', v:[2,1,0,0],     cost:25, cat:'載具',   fx:'bullet'},
-  spg:     {name:'自行榴彈炮', dom:'land', cls:'h', v:[6,2,0,0.6],   cost:50, cat:'載具',   fx:'shell',  ex:0.6},
-  mlrs:    {name:'火箭炮',    dom:'land', cls:'h', v:[8,3,0,1],     cost:70, cat:'載具',   fx:'rocket', ex:0.6},
-  sam:     {name:'近程防空',  dom:'land', cls:'s', v:[1,0,7,0],     cost:40, cat:'支援',   fx:'sam',    ex:0.8},
-  drone:   {name:'偵察無人機', dom:'land', cls:'s', v:[0,0,0,0],     cost:15, cat:'支援',   fx:null},
-  engineer:{name:'工程車',    dom:'land', cls:'s', v:[1,1,0,0],     cost:25, cat:'支援',   fx:null},
-  truck:   {name:'後勤卡車',  dom:'land', cls:'s', v:[0,0,0,0],     cost:15, cat:'支援',   fx:null},
-  heli:    {name:'武裝直升機', dom:'air',  cls:'a', v:[5,5,0.5,0],   cost:55, cat:'空中',   fx:'heli'},
-  fighter: {name:'戰鬥機',    dom:'air',  cls:'a', v:[1,0.5,8,2],   cost:50, cat:'空中',   fx:'airmissile'},
-  bomber:  {name:'轟炸機',    dom:'air',  cls:'a', v:[8,8,0,4],     cost:80, cat:'空中',   fx:'bomb'},
-  destroyer:{name:'驅逐艦',   dom:'sea',  cls:'n', v:[2,2,3,5],     cost:60, cat:'海軍',   fx:'naval'},
-  missileboat:{name:'導彈艇', dom:'sea',  cls:'n', v:[2,3,0,6],     cost:50, cat:'海軍',   fx:'missile'},
-  cruiser: {name:'巡洋艦',    dom:'sea',  cls:'n', v:[6,5,5,8],     cost:110,cat:'海軍',   fx:'naval'},
-  sub:     {name:'攻擊潛艦',  dom:'sea',  cls:'n', v:[0,1,0,10],    cost:90, cat:'海軍',   fx:'torpedo', ex:0.5},
-  carrier: {name:'航空母艦',  dom:'sea',  cls:'n', v:[0,0,2,0],     cost:170,cat:'海軍',   fx:null},
+  rifle:   {name:'步槍班',    dom:'land', cls:'s', v:[3,0.3,0,0],   cost:10, pop:1, ico:'inf', cat:'輕武器', fx:'bullet'},
+  mg:      {name:'機槍組',    dom:'land', cls:'s', v:[5,1,4,0],     cost:20, pop:1, ico:'inf', cat:'輕武器', fx:'bullet', lo:1},
+  atgm:    {name:'反坦克導彈', dom:'land', cls:'s', v:[0.5,6,0,1],   cost:30, pop:1, ico:'at', cat:'輕武器', fx:'missile'},
+  sniper:  {name:'狙擊組',    dom:'land', cls:'s', v:[4,2,0,0],     cost:25, pop:1, ico:'inf', cat:'輕武器', fx:'sniper', ex:0.8},
+  para:    {name:'傘兵班',    dom:'land', cls:'s', v:[3.5,0.4,0,0], cost:16, pop:1, ico:'inf', cat:'輕武器', fx:'bullet', pax:1},
+  mortar:  {name:'迫擊炮',    dom:'land', cls:'s', v:[4,1,0,0],     cost:20, pop:1, ico:'art', cat:'輕武器', fx:'shell',  ex:0.6},
+  mbt:     {name:'主戰坦克',  dom:'land', cls:'h', v:[4,7,0,0],     cost:60, pop:3, ico:'tank', cat:'載具',   fx:'cannon'},
+  ifv:     {name:'步戰車',    dom:'land', cls:'h', v:[4,3,3,0],     cost:40, pop:2, ico:'ifv', cat:'載具',   fx:'cannon', lo:1},
+  apc:     {name:'裝甲運兵車', dom:'land', cls:'h', v:[2,1,0,0],     cost:25, pop:2, ico:'apc', cat:'載具',   fx:'bullet'},
+  spg:     {name:'自行榴彈炮', dom:'land', cls:'h', v:[6,2,0,0.6],   cost:50, pop:3, ico:'art', cat:'載具',   fx:'shell',  ex:0.6},
+  mlrs:    {name:'火箭炮',    dom:'land', cls:'h', v:[8,3,0,1],     cost:70, pop:3, ico:'rkt', cat:'載具',   fx:'rocket', ex:0.6},
+  sam:     {name:'近程防空',  dom:'land', cls:'s', v:[1,0,24,0],     cost:40, pop:2, ico:'sam', cat:'支援',   fx:'sam',    ex:0.8},
+  drone:   {name:'偵察無人機', dom:'land', cls:'s', v:[0,0,0,0],     cost:15, pop:1, ico:'drone', cat:'支援',   fx:null},
+  recon:   {name:'偵察車',    dom:'land', cls:'h', v:[1,0.3,0,0],   cost:30, pop:1, ico:'apc', cat:'支援',   fx:'bullet'},
+  engineer:{name:'工程車',    dom:'land', cls:'s', v:[1,1,0,0],     cost:25, pop:2, ico:'eng', cat:'支援',   fx:null},
+  truck:   {name:'後勤卡車',  dom:'land', cls:'s', v:[0,0,0,0],     cost:15, pop:1, ico:'truck', cat:'支援',   fx:null},
+  heli:    {name:'武裝直升機', dom:'air',  cls:'a', v:[4.5,19,0.8,0], cost:220, pop:3, ico:'heli', cat:'空中',   fx:'heli', hp:1.2},
+  tanker:  {name:'空中加油機', dom:'air', cls:'a', v:[0,0,0,0],     cost:300, pop:3, ico:'trn', cat:'空中',   fx:null, hp:1.3},
+  transport:{name:'運輸機',  dom:'air',  cls:'a', v:[0,0,0,0],     cost:260, pop:3, ico:'trn', cat:'空中',   fx:null, hp:1.3},
+  fighter: {name:'戰鬥機',    dom:'air',  cls:'a', v:[3,1.5,24,6],  cost:280, pop:2, ico:'fgt', cat:'空中',   fx:'airmissile', hp:1.2},
+  bomber:  {name:'轟炸機',    dom:'air',  cls:'a', v:[21,21,0,9],   cost:450, pop:3, ico:'bmb', cat:'空中',   fx:'bomb', hp:1.4},
+  destroyer:{name:'驅逐艦',   dom:'sea',  cls:'n', v:[4.5,4.5,7.5,13.5], cost:650, pop:6, ico:'dd', cat:'海軍',   fx:'naval', hp:1.8},
+  missileboat:{name:'導彈艇', dom:'sea',  cls:'n', v:[4.5,7.5,0,16.5], cost:380, pop:4, ico:'mb', cat:'海軍',   fx:'missile', hp:1.4},
+  cruiser: {name:'巡洋艦',    dom:'sea',  cls:'n', v:[21,18,15,36],  cost:1400, pop:9, ico:'cg',cat:'海軍',   fx:'naval', hp:2.4},
+  nsub:    {name:'核潛艇',    dom:'sea',  cls:'n', v:[0,1.5,0,40],  cost:3000, pop:12, ico:'ss', cat:'海軍',   fx:'torpedo', ex:0.5, hp:2.2},
+  sub:     {name:'攻擊潛艦',  dom:'sea',  cls:'n', v:[0,1.5,0,33],  cost:850, pop:5, ico:'ss', cat:'海軍',   fx:'torpedo', ex:0.5, hp:1.5},
+  transportship:{name:'運輸艦', dom:'sea', cls:'n', v:[0,0,0,0], cost:450, pop:4, ico:'trs', cat:'海軍', fx:null, hp:1.6},
+  carrier: {name:'航空母艦',  dom:'sea',  cls:'n', v:[0,0,3,0],     cost:3600, pop:14, ico:'cv',cat:'海軍',   fx:null, hp:3.0},
 };
 const EQ_KEYS = Object.keys(EQ);
 const CATS = ['輕武器','載具','支援','空中','海軍'];
@@ -236,9 +276,16 @@ function segClear(ax,ay,bx,by,land){
   }
   return true;
 }
+const _hx=new Map();
 function hexA(hex,a){
-  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
-  return `rgba(${r},${g},${b},${a})`;
+  const key=hex+a; let v=_hx.get(key);
+  if(v===undefined){
+    const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+    v=`rgba(${r},${g},${b},${a})`;
+    if(_hx.size>4000) _hx.clear();
+    _hx.set(key,v);
+  }
+  return v;
 }
 function setHTML(el, html){ if(el._h!==html){ el._h=html; el.innerHTML=html; } }
 
@@ -246,7 +293,7 @@ function setHTML(el, html){ if(el._h!==html){ el._h=html; el.innerHTML=html; } }
    DOM / Canvas
    ============================================================ */
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
+let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 let VW = 800, VH = 600;
 
@@ -257,11 +304,13 @@ function resize(){
   cv.height= Math.max(1, Math.floor(r.height*dpr));
   ctx.setTransform(dpr,0,0,dpr,0,0);
   VW = r.width; VH = r.height;
+  ZMIN=Math.min(0.15,Math.max(0.04,Math.min(VW/WORLD_W,VH/WORLD_H)*0.92));
+  if(typeof cam!=='undefined' && cam.zoom<ZMIN) cam.zoom=ZMIN;
 }
 window.addEventListener('resize', resize);
 
-const cam = {x:WORLD/2, y:WORLD/2, zoom:1.0};
-const ZMIN = 0.15, ZMAX = 4.5;
+const cam = {x:WORLD_W/2, y:WORLD_H/2, zoom:0.3};
+let ZMIN = 0.15; const ZMAX = 4.5;
 function w2s(wx,wy){ return [ (wx-cam.x)*cam.zoom + VW/2, (wy-cam.y)*cam.zoom + VH/2 ]; }
 function s2w(sx,sy){ return [ (sx-VW/2)/cam.zoom + cam.x, (sy-VH/2)/cam.zoom + cam.y ]; }
 
@@ -294,6 +343,96 @@ function flushLog(){
    ============================================================ */
 let landCache = null, miniCache = null;
 
+if(!CanvasRenderingContext2D.prototype.roundRect){ CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){ this.rect(x,y,w,h); }; }
+/* ---------- 海岸線細化：長邊碎形補點 + Chaikin 平滑 ---------- */
+function hash2(x,y){ const h=Math.sin(x*12.9898+y*78.233)*43758.5453; return h-Math.floor(h); }
+function subdiv(a,b,out,depth){
+  const dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy);
+  if(len<60||depth>7) return;
+  const r=(hash2(a[0]+depth*7.1,b[1]-a[1])*2-1)*0.17*len;
+  const m=[(a[0]+b[0])/2-dy/len*r,(a[1]+b[1])/2+dx/len*r];
+  subdiv(a,m,out,depth+1); out.push(m); subdiv(m,b,out,depth+1);
+}
+function chaikin(p){
+  const o=[], n=p.length;
+  for(let i=0;i<n;i++){
+    const a=p[i], b=p[(i+1)%n];
+    o.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]]);
+  }
+  return o;
+}
+function refine(pts){
+  let o=[]; const n=pts.length;
+  for(let i=0;i<n;i++){ o.push(pts[i]); subdiv(pts[i],pts[(i+1)%n],o,0); }
+  return chaikin(chaikin(o));
+}
+/* 跨海連線（兩端點之間不全在陸地內）以虛線繪製 */
+/* 取消島嶼之間的陸路：不同陸塊之間的連線全部移除；每個陸塊內部保持連通，並確保每個陸塊至少有一個港口 */
+function splitIslands(m){
+  const L=m.L, poly=new Array(L).fill(-1);
+  for(let i=0;i<L;i++){
+    const n=m.nodes[i];
+    for(let p=0;p<m.land.length;p++){
+      const P=m.land[p], b=P.bbox;
+      if(n.wx<b.minX||n.wx>b.maxX||n.wy<b.minY||n.wy>b.maxY) continue;
+      if(pointInPoly(n.wx,n.wy,P)){ poly[i]=p; break; }
+    }
+  }
+  for(let i=0;i<L;i++) m.adj[i]=m.adj[i].filter(j=>j>=L||poly[j]===poly[i]||poly[i]<0||poly[j]<0);
+  // 每個陸塊內部若被切成多塊，則以最近點對重新連起
+  const comp=new Array(L).fill(-1); let nc=0;
+  for(let i=0;i<L;i++){ if(comp[i]>=0) continue; const st=[i]; comp[i]=nc; while(st.length){ const x=st.pop(); for(const j of m.adj[x]) if(j<L && comp[j]<0){ comp[j]=nc; st.push(j); } } nc++; }
+  const byPoly=new Map();
+  for(let c=0;c<nc;c++){ const first=comp.indexOf(c); const p=poly[first]; if(!byPoly.has(p)) byPoly.set(p,[]); byPoly.get(p).push(c); }
+  for(const [p,cs] of byPoly){
+    if(cs.length<2) continue;
+    const base=new Set([cs[0]]);
+    for(let r=1;r<cs.length;r++){
+      let best=null,bd=1e18;
+      for(let i=0;i<L;i++){ if(!base.has(comp[i])) continue; for(let j=0;j<L;j++){ if(base.has(comp[j])||!cs.includes(comp[j])) continue; const d=Math.hypot(m.nodes[i].wx-m.nodes[j].wx,m.nodes[i].wy-m.nodes[j].wy); if(d<bd){ bd=d; best=[i,j]; } } }
+      if(!best) break;
+      m.adj[best[0]].push(best[1]); m.adj[best[1]].push(best[0]);
+      const cj=comp[best[1]]; base.add(cj);
+    }
+  }
+  // 海域連通：分離的海域以最近點對相連，確保所有港口都能經海路互通
+  {
+    const N=m.nodes.length, sc=new Array(N).fill(-1); let k=0;
+    for(let i=L;i<N;i++){ if(sc[i]>=0) continue; const st=[i]; sc[i]=k; while(st.length){ const x=st.pop(); for(const j of m.adj[x]) if(j>=L&&sc[j]<0){ sc[j]=k; st.push(j); } } k++; }
+    const joined=new Set([sc[L]]);
+    for(let guard=0; joined.size<k && guard<k+5; guard++){
+      let best=null,bd=1e18,bestClear=null,bcd=1e18;
+      for(let i=L;i<N;i++){ if(!joined.has(sc[i])) continue;
+        for(let j=L;j<N;j++){ if(joined.has(sc[j])) continue;
+          const A=m.nodes[i],B=m.nodes[j], d=Math.hypot(A.wx-B.wx,A.wy-B.wy);
+          if(d<bd){ bd=d; best=[i,j]; }
+          if(d<bcd && d<1400 && segClear(A.wx,A.wy,B.wx,B.wy,m.land)){ bcd=d; bestClear=[i,j]; } } }
+      const pr=bestClear||best; if(!pr) break;
+      m.adj[pr[0]].push(pr[1]); m.adj[pr[1]].push(pr[0]); joined.add(sc[pr[1]]);
+    }
+  }
+  // 港口：沒有任何港口的陸塊，在離海最近的節點補一個
+  const seaIds=[]; for(let j=L;j<m.nodes.length;j++) seaIds.push(j);
+  const has=new Set(); for(let i=0;i<L;i++) if(m.lk[i].length) has.add(poly[i]);
+  for(let p=0;p<m.land.length;p++){
+    if(has.has(p)) continue;
+    let best=null,bd=1e18;
+    for(let i=0;i<L;i++){ if(poly[i]!==p) continue; for(const j of seaIds){ const d=Math.hypot(m.nodes[i].wx-m.nodes[j].wx,m.nodes[i].wy-m.nodes[j].wy); if(d<bd){ bd=d; best=[i,j]; } } }
+    if(best){ m.lk[best[0]].push(best[1]); m.lk[best[1]].push(best[0]); if(m.nodes[best[0]].terrain==='plain') applyTerrain(m.nodes[best[0]],'coast'); }
+  }
+}
+function markBridges(m){
+  const set=new Set();
+  for(let i=0;i<m.L;i++) for(const j of m.adj[i]){
+    if(j<=i||j>=m.L) continue;
+    const A=m.nodes[i], B=m.nodes[j], d=Math.hypot(B.wx-A.wx,B.wy-A.wy), n=Math.max(2,Math.ceil(d/30));
+    let all=true;
+    for(let k=1;k<n;k++){ const t=k/n; if(!pointInLand(A.wx+(B.wx-A.wx)*t,A.wy+(B.wy-A.wy)*t,m.land)){ all=false; break; } }
+    if(!all) set.add(i*2048+j);
+  }
+  return set;
+}
+
 function buildLand(){
   let minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
   for(const p of LAND_RAW) for(const [x,y] of p.pts){
@@ -302,18 +441,18 @@ function buildLand(){
   const padX=(maxX-minX)*0.02, padY=(maxY-minY)*0.02;
   minX-=padX; maxX+=padX; minY-=padY; maxY+=padY;
   const w=maxX-minX, h=maxY-minY;
-  const scale=Math.min(WORLD/w, WORLD/h);
-  const ox=(WORLD-w*scale)/2, oy=(WORLD-h*scale)/2;
+  const scale=Math.min(WORLD_W/(w*MAP_ASPECT), WORLD_H/h);
+  const ox=(WORLD_W-w*MAP_ASPECT*scale)/2, oy=(WORLD_H-h*scale)/2;
   return LAND_RAW.map(p=>{
-    const pts=p.pts.map(([x,y])=>[(x-minX)*scale+ox,(y-minY)*scale+oy]);
+    const pts=refine(p.pts.map(([x,y])=>[(x-minX)*MAP_ASPECT*scale+ox,(y-minY)*scale+oy]));
     return {name:p.name, pts, bbox:bboxOf(pts)};
   });
 }
 
 /* 把陸地預先畫到離屏畫布：每幀只 drawImage，不再每幀跑 shadowBlur */
 function buildCaches(land){
-  const SZ = 2400, k = SZ/WORLD;
-  const c = document.createElement('canvas'); c.width=SZ; c.height=SZ;
+  const SW = 4096, SH = 2048, k = SW/WORLD_W;
+  const c = document.createElement('canvas'); c.width=SW; c.height=SH;
   const g = c.getContext('2d');
   for(const poly of land){
     g.beginPath();
@@ -326,11 +465,19 @@ function buildCaches(land){
     gr.addColorStop(0,'#1a2a3a'); gr.addColorStop(1,'#0e1620');
     g.fillStyle=gr; g.fill();
     g.restore();
-    g.strokeStyle='rgba(110,155,200,0.45)'; g.lineWidth=1.6; g.stroke();
+    g.strokeStyle='rgba(70,130,190,0.10)'; g.lineWidth=7; g.stroke();
+    g.strokeStyle='rgba(120,170,215,0.55)'; g.lineWidth=1.6; g.stroke();
   }
-  landCache = {cv:c, k};
-  const M = 360, mk = M/WORLD;
-  const m = document.createElement('canvas'); m.width=M; m.height=M;
+  const lv=[{cv:c,k}];
+  for(let i=1;i<3;i++){   // 多級縮圖：縮小檢視時用較小的圖，避免每幀縮放超大圖
+    const pw=lv[i-1].cv, w=Math.round(pw.width/2), h=Math.round(pw.height/2);
+    const cc=document.createElement('canvas'); cc.width=w; cc.height=h;
+    const gg=cc.getContext('2d'); gg.imageSmoothingQuality='high'; gg.drawImage(pw,0,0,w,h);
+    lv.push({cv:cc,k:lv[i-1].k/2});
+  }
+  landCache = {cv:c, k, lv};
+  const MW = 360, MH = 180, mk = MW/WORLD_W;
+  const m = document.createElement('canvas'); m.width=MW; m.height=MH;
   const mg = m.getContext('2d');
   mg.fillStyle='rgba(35,52,70,0.9)';
   for(const poly of land){
@@ -347,43 +494,166 @@ const SEA_A = ['北','南','東','西','中','遠','近','暗','銀','藍'];
 const SEA_B = ['洋','海','灣','海峽','海域','航道'];
 function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
 
+/* ---------- 地形：資源 / 人口增長 / 人口上限 ---------- */
+const TERRAIN={
+  city:    {income:4,  popGrowth:0.18,popCap:20,defBonus:0.20},
+  plain:   {income:1.5,popGrowth:0.14,popCap:10,defBonus:0.05},
+  mountain:{income:2.5,popGrowth:0.04,popCap:4, defBonus:0.32},
+  coast:   {income:2.5,popGrowth:0.10,popCap:8, defBonus:-0.05},
+};
+function applyTerrain(n,t){ n.terrain=t; Object.assign(n,TERRAIN[t]); }
+function presetPop(eq){ let c=0; for(const k in eq) c+=eq[k]*EQ[k].pop; return c; }
+function armyPop(a){ return presetPop(a.eq); }
+/* ================= 視野 / 戰爭迷霧 ================= */
+function fogOn(){ const s=state; return !!(s && !s.setup && !s.spectate && !s.lost && !(s.sat && s.sat.player>s.tick)); }
+function visList(nid,r){
+  const s=state, m=(s._vl ||= new Map()), key=nid*8+r; let v=m.get(key); if(v) return v;
+  const A=s.nodes[nid], rad=r*CELL*1.05, set=new Set([nid]);
+  for(const j of s.adj[nid]) set.add(j);
+  for(const j of s.lk[nid]) set.add(j);
+  if(r>=2) for(let j=0;j<s.nodes.length;j++){ const B=s.nodes[j]; if(Math.hypot(B.wx-A.wx,B.wy-A.wy)<=rad) set.add(j); }
+  v=[...set]; m.set(key,v); return v;
+}
+function computeVision(){
+  const s=state, N=s.nodes.length, L=s.L;
+  if(!s.vis) s.vis={};
+  for(const f of PLAYABLE){ let arr=s.vis[f]; if(!arr||arr.length!==N) s.vis[f]=new Uint8Array(N); else arr.fill(0); }
+  for(const a of s.armies){
+    if(a.units<=0) continue;
+    const arr=s.vis[a.faction]; if(!arr) continue;
+    let r=a.vis||1;
+    if(a.dom==='land' && a.from==null && a.node<L && s.nodes[a.node].terrain==='mountain') r+=1;
+    const ns=a.from==null?[a.node]:[a.from,a.to];
+    for(const nid of ns) for(const j of visList(nid,r)) arr[j]=1;
+  }
+  for(let i=0;i<L;i++){ const o=s.nodes[i].owner; if(o!=='neutral' && s.vis[o]) s.vis[o][i]=1; }
+  if(s.sat) for(const f of PLAYABLE) if(s.sat[f]>s.tick && s.vis[f]) s.vis[f].fill(1);
+  if(!s.seen||s.seen.length!==N){ s.seen=new Uint8Array(N); s.memOwner=new Array(N).fill('neutral'); }
+  const pv=s.vis.player;
+  if(pv && !(s.sat&&s.sat.player>s.tick)) for(let i=0;i<N;i++) if(pv[i]){ s.seen[i]=1; s.memOwner[i]=s.nodes[i].owner||'neutral'; }
+  s._visVer=(s._visVer||0)+1;
+}
+function armyVisible(a){
+  const s=state; if(!fogOn()||!s.vis||!s.vis.player) return true;
+  if(a.faction==='player') return true;
+  const pv=s.vis.player;
+  return a.from==null ? !!pv[a.node] : !!(pv[a.from]||pv[a.to]);
+}
+/* ================= 彈藥 / 工事 ================= */
+function ammoMul(a){ if(a.dom!=='land'||!(a.ammoMax>0)) return 1; if(a.ammo<=0.01) return 0.25; return a.ammo/a.ammoMax<0.2?0.7:1; }
+function useAmmo(a,rate){
+  if(a.dom!=='land'||!(a.ammoMax>0)) return;
+  let art=0; for(const k of ['mortar','spg','mlrs']) art+=a.eq[k]||0;
+  a.ammo=Math.max(0,(a.ammo==null?a.ammoMax:a.ammo)-(0.5+a.units*0.05)*rate*(1+0.5*art/Math.max(1,a.units)));
+  if(a.ammo<=0.01 && !a._aw && a.faction==='player'){ a._aw=true; log(`「${a.name}」彈藥耗盡，火力大減！請讓卡車補給或退回補給區。`,'bad'); }
+  if(a.ammo>a.ammoMax*0.3) a._aw=false;
+}
+function ammoTick(nm){
+  const s=state;
+  const pool=new Map();
+  for(const a of s.armies){
+    if(a.dom!=='land'||!(a.ammoMax>0)||a.units<=0) continue;
+    if(a.from==null){
+      const k=a.node+'|'+a.faction; let o=pool.get(k); if(!o){ o={t:0,l:[]}; pool.set(k,o); }
+      o.t+=a.fl.truck; o.l.push(a);
+    }
+    const engaged=a.from==null && s.nodes[a.node].fight===s.tick;
+    if(!engaged && isSupplied(a)) a.ammo=Math.min(a.ammoMax,a.ammo+a.ammoMax*0.15);
+  }
+  for(const [k,o] of pool){
+    if(!(o.t>0)) continue;
+    let share=o.t*1.5;
+    const need=o.l.filter(a=>a.ammo<a.ammoMax-0.01).sort((x,y)=>x.ammo/x.ammoMax-y.ammo/y.ammoMax);
+    for(let i=0;i<need.length && share>0;i++){ const a=need[i], g=Math.min(a.ammoMax-a.ammo,share/(need.length-i)); a.ammo+=g; share-=g; }
+  }
+}
+function engineering(nm){
+  const s=state, L=s.L;
+  for(const a of s.armies){
+    if(a.from!=null||a.dom!=='land'||!(a.fl.eng>0)||a.node>=L||a.units<=0) continue;
+    const nd=s.nodes[a.node];
+    const foes=(nm.get(a.node)||[]).some(x=>x.faction!==a.faction);
+    if(nd.owner===a.faction && !foes && isSupplied(a) && (nd.fort||0)<FORT_MAX){
+      nd.fortP=(nd.fortP||0)+a.fl.eng*0.25;
+      const need=1+(nd.fort||0)*1.2;
+      if(nd.fortP>=need){ nd.fortP-=need; nd.fort=(nd.fort||0)+1; if(a.faction==='player') log(`${nd.name} 工事提升至 Lv${nd.fort}。`,'good'); }
+    }
+  }
+}
+function airBase(a){
+  if(a.from!=null) return false;
+  const s=state, f=a.faction;
+  if((a.node<s.L && s.nodes[a.node].owner===f) || s.carrier[f].has(a.node)) return true;
+  const cp=s.carrierPos&&s.carrierPos[f]; if(cp && cp.length){ const n=s.nodes[a.node]; for(const c of cp) if(Math.hypot(c[0]-n.wx,c[1]-n.wy)<=CARR_R) return true; }
+  return false;
+}
+function fuelBar(a){
+  const p=Math.max(0,Math.round(a.fuel==null?100:a.fuel));
+  const c=p>50?'#5fd08a':p>20?'#ffc46b':'#ff6b6b';
+  return `<div class="row" style="font-size:11px;color:#7d93a8"><span>燃料</span><span>${p}%</span></div><div class="bar"><i style="width:${p}%;background:${c}"></i></div>`;
+}
+
 function buildMap(){
   const land = buildLand();
   buildCaches(land);
 
   /* ---- 陸地節點 ---- */
-  const GC=160, GR=160;
+  const GC=240, GR=120, CW=WORLD_W/GC, CH=WORLD_H/GR;
   let cand=[];
   for(let r=0;r<GR;r++) for(let c=0;c<GC;c++){
-    const wx=(c+0.5)*(WORLD/GC), wy=(r+0.5)*(WORLD/GR);
+    const wx=(c+0.5)*CW, wy=(r+0.5)*CH;
     if(pointInLand(wx,wy,land)){
-      cand.push({wx:wx+(Math.random()-0.5)*(WORLD/GC)*0.6, wy:wy+(Math.random()-0.5)*(WORLD/GR)*0.6});
+      let jx=wx+(Math.random()-0.5)*CW*0.6, jy=wy+(Math.random()-0.5)*CH*0.6;
+      if(!pointInLand(jx,jy,land)){ jx=wx; jy=wy; }
+      cand.push({wx:jx, wy:jy});
     }
   }
   for(let i=cand.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [cand[i],cand[j]]=[cand[j],cand[i]]; }
-  let chosen=[]; const minD=(WORLD/GC)*1.2;
-  for(const p of cand){
-    let ok=true;
-    for(const q of chosen){ if(Math.hypot(p.wx-q.wx,p.wy-q.wy)<minD){ok=false;break;} }
-    if(ok) chosen.push(p);
+  let chosen=[];
+  let minD=0.85*Math.sqrt(cand.length*CW*CH/TARGET_LAND);
+  for(let attempt=0; attempt<10; attempt++){
+    chosen=[]; const m2=minD*minD, cs=minD, gx=new Map();
+    for(const p of cand){
+      const cx=Math.floor(p.wx/cs), cy=Math.floor(p.wy/cs); let ok=true;
+      for(let dx=-1;dx<=1&&ok;dx++) for(let dy=-1;dy<=1&&ok;dy++){
+        const l=gx.get((cx+dx)+','+(cy+dy)); if(!l) continue;
+        for(const q of l) if((p.wx-q.wx)**2+(p.wy-q.wy)**2<m2){ ok=false; break; }
+      }
+      if(ok){ chosen.push(p); const k=cx+','+cy; let l=gx.get(k); if(!l){ l=[]; gx.set(k,l); } l.push(p); }
+    }
     if(chosen.length>=TARGET_LAND) break;
+    minD*=0.92;
   }
-  if(chosen.length<TARGET_LAND){
-    for(const p of cand){ if(chosen.includes(p)) continue; chosen.push(p); if(chosen.length>=TARGET_LAND) break; }
+  if(chosen.length>TARGET_LAND) chosen.length=TARGET_LAND;
+  // 每一塊陸地板塊至少擁有一個節點
+  for(const poly of land){
+    const b=poly.bbox; let has=false;
+    for(const q of chosen){
+      if(q.wx<b.minX||q.wx>b.maxX||q.wy<b.minY||q.wy>b.maxY) continue;
+      if(pointInPoly(q.wx,q.wy,poly)){ has=true; break; }
+    }
+    if(has) continue;
+    const cx=(b.minX+b.maxX)/2, cy=(b.minY+b.maxY)/2; let best=null, bd=1e18;
+    for(let i=0;i<=16;i++) for(let j=0;j<=16;j++){
+      const x=b.minX+(b.maxX-b.minX)*i/16, y=b.minY+(b.maxY-b.minY)*j/16;
+      if(!pointInPoly(x,y,poly)) continue;
+      const d=(x-cx)**2+(y-cy)**2; if(d<bd){ bd=d; best={wx:x,wy:y}; }
+    }
+    if(best) chosen.push(best);
   }
   const L = chosen.length;
   const nodes = chosen.map((p,i)=>({id:i,kind:'land',wx:p.wx,wy:p.wy,owner:'neutral',terrain:'plain',income:4,defBonus:0.05,name:''}));
 
   /* ---- 海域節點 ---- */
   let sc=[];
-  const SG=100;
-  for(let r=0;r<SG;r++) for(let c=0;c<SG;c++){
-    const wx=(c+0.5)*(WORLD/SG), wy=(r+0.5)*(WORLD/SG);
-    if(wx<80||wy<80||wx>WORLD-80||wy>WORLD-80) continue;
+  const SGX=160, SGY=80;
+  for(let r=0;r<SGY;r++) for(let c=0;c<SGX;c++){
+    const wx=(c+0.5)*(WORLD_W/SGX), wy=(r+0.5)*(WORLD_H/SGY);
+    if(wx<80||wy<80||wx>WORLD_W-80||wy>WORLD_H-80) continue;
     if(!pointInLand(wx,wy,land)) sc.push({wx,wy});
   }
   for(let i=sc.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [sc[i],sc[j]]=[sc[j],sc[i]]; }
-  const seaPick=[]; const sMin=230;
+  const seaPick=[]; const sMin=170;
   for(const p of sc){
     let ok=true;
     for(const q of seaPick){ if(Math.hypot(p.wx-q.wx,p.wy-q.wy)<sMin){ok=false;break;} }
@@ -397,9 +667,7 @@ function buildMap(){
 
   for(let i=0;i<L;i++){
     const n=nodes[i], rv=Math.random();
-    if(rv>0.86){ n.terrain='city'; n.income=7; n.defBonus=0.20; }
-    else if(rv>0.62){ n.terrain='mountain'; n.income=2; n.defBonus=0.32; }
-    else { n.terrain='plain'; n.income=4; n.defBonus=0.05; }
+    applyTerrain(n, rv>0.86?'city':rv>0.62?'mountain':'plain');
     n.name = pick(NAME_A)+pick(NAME_B);
   }
 
@@ -434,7 +702,7 @@ function buildMap(){
     const n=nodes[i], ds=[];
     for(let j=L;j<N;j++){
       const d=Math.hypot(n.wx-nodes[j].wx,n.wy-nodes[j].wy);
-      if(d<280) ds.push({j,d});
+      if(d<300) ds.push({j,d});
     }
     ds.sort((a,b)=>a.d-b.d);
     for(const o of ds){
@@ -443,7 +711,7 @@ function buildMap(){
       lk[i].push(o.j); lk[o.j].push(i);
       if(lk[i].length>=2) break;
     }
-    if(lk[i].length && n.terrain!=='city' && n.terrain!=='mountain'){ n.terrain='coast'; n.defBonus=-0.05; n.income=4; }
+    if(lk[i].length && n.terrain!=='city' && n.terrain!=='mountain'){ applyTerrain(n,'coast'); }
   }
   return {nodes, adj, lk, land, L};
 }
@@ -479,42 +747,92 @@ function fixConn(nodes, adj, addEdge, lo, hi, land){
    ============================================================ */
 function defaultPresets(){
   return [
-    {id:1,name:'標準步兵連',eq:{rifle:5,mg:2}},
+    {id:1,name:'標準步兵連',eq:{rifle:5,mg:2,truck:1}},
     {id:2,name:'裝甲突擊連',eq:{rifle:2,mbt:2,ifv:1}},
-    {id:3,name:'防空防禦連',eq:{rifle:3,sam:2}},
+    {id:3,name:'防空防禦連',eq:{rifle:3,sam:2,truck:1}},
     {id:4,name:'空優中隊',eq:{fighter:2,bomber:1}},
     {id:5,name:'海上戰鬥群',eq:{destroyer:2,sub:1}},
+    {id:6,name:'空降突擊隊',eq:{transport:2,para:16}},
+    {id:9,name:'偵察分隊',eq:{recon:2,drone:1,rifle:2}},
+    {id:8,name:'兩棲登陸群',eq:{transportship:2,destroyer:2}},
+    {id:7,name:'遠程轟炸隊',eq:{bomber:2,fighter:1,tanker:1}},
   ];
 }
 
 function makeState(m){
   const sup=()=>{ const o={}; for(const f of PLAYABLE) o[f]=new Set(); return o; };
-  const res={}; for(const f of PLAYABLE) res[f]=220;
+  const res={}, pop={}; for(const f of PLAYABLE){ res[f]=220; pop[f]=40; }
   return {
-    tick:0,res,nodes:m.nodes,adj:m.adj,lk:m.lk,land:m.land,L:m.L,
+    tick:0,res,pop,popCap:{},bridge:(splitIslands(m),markBridges(m)),nodes:m.nodes,adj:m.adj,lk:m.lk,land:m.land,L:m.L,
     armies:[],nextArmyId:1,capitals:{},owned:{},
     supply:sup(),seaSup:sup(),carrier:sup(),
     selArmy:null,selNode:null,multi:new Set(),fronts:[],nextFront:1,
     gameOver:null,won:false,dead:{},aiAlive:AIS.length,setup:false,nAI:AIS.length,
-    presets:defaultPresets()
+    presets:defaultPresets(), blk:new Set(), blkU:{}
   };
 }
 
-function startSetup(n){
+function startSetup(n,spec){
   setupFactions(n);
   const m=buildMap();
-  state=makeState(m); state.setup=true;
+  state=makeState(m); state.setup=true; state.specMode=!!spec; state.place=[];
   logLines=[]; fx.length=0; frontMode=false; frontDraft=[]; multiMode=false;
-  cam.x=WORLD/2; cam.y=WORLD/2;
-  cam.zoom=clamp(Math.min(VW,VH)/WORLD*1.15,ZMIN,1);
-  log(`地圖已生成（${AIS.length} 個 AI）。請點擊一個陸地節點作為起始落點。`,'good');
+  cam.x=WORLD_W/2; cam.y=WORLD_H/2;
+  cam.zoom=clamp(Math.min(VW/WORLD_W,VH/WORLD_H)*0.98,ZMIN,1);
+  log(spec?`地圖已生成（${AIS.length} 個 AI 觀戰）。請依序為每個 AI 點擊陸地起始點，或按「其餘隨機」。`:`地圖已生成（${AIS.length} 個 AI）。請點擊一個陸地節點作為起始落點。`,'good');
 }
 
+function placeAI(id){
+  const s=state; if(!s.setup||!s.specMode) return;
+  if(s.nodes[id].kind!=='land'){ log('請點擊陸地節點。','warn'); return; }
+  if(s.place.includes(id)){ log('該點已放置其他 AI。','warn'); return; }
+  s.place.push(id);
+  if(s.place.length>=AIS.length){ startSpectate(); return; }
+  updateSpecPanel(); log(`已放置 ${FAC_NAME[AIS[s.place.length-1]]}，接著放置 ${FAC_NAME[AIS[s.place.length]]}。`);
+}
+function undoPlace(){ const s=state; if(s&&s.setup&&s.specMode&&s.place.length){ s.place.pop(); updateSpecPanel(); } }
+function autoPlaceRest(){
+  const s=state, L=s.L; if(!s||!s.setup||!s.specMode) return;
+  while(s.place.length<AIS.length){
+    let best=-1,bd=-1;
+    for(let i=0;i<L;i++){
+      if(s.place.includes(i)) continue;
+      const n=s.nodes[i]; let md=s.place.length?1e9:1e8;
+      for(const c of s.place){ const d=Math.hypot(n.wx-s.nodes[c].wx,n.wy-s.nodes[c].wy); if(d<md) md=d; }
+      md+=Math.random()*80; if(md>bd){ bd=md; best=i; }
+    }
+    s.place.push(best);
+  }
+  startSpectate();
+}
+function startSpectate(){
+  const s=state, L=s.L;
+  s.setup=false; s.specMode=false; s.spectate=true; s.lost=true;
+  AIS.forEach((f,k)=>{
+    const cap=s.place[k]; s.capitals[f]=cap;
+    const n=s.nodes[cap]; n.owner=f; n.income+=3; n.popCap+=15; n.popGrowth+=0.25;
+    for(const nb of s.adj[cap]) if(s.nodes[nb].owner==='neutral') s.nodes[nb].owner=f;
+  });
+  AIS.forEach(f=>createArmy(f,s.capitals[f],arch(f).tpl,FAC_NAME[f]+'第1連'));
+  computeSupply(); computeVision();
+  const c0=s.nodes[s.capitals[AIS[0]]]; cam.x=c0.wx; cam.y=c0.wy; cam.zoom=0.65;
+  paused=false; $('btnPause').textContent='暫停';
+  $('specPanel').style.display='none';
+  saveGame(); log(`AI 觀戰開始（${AIS.length} 個 AI），全圖可見。可用 8x 加速。`,'good');
+  rebuildSidebar();
+}
+function updateSpecPanel(){
+  const s=state, el=$('specPanel'); if(!el) return;
+  if(!s||!s.setup||!s.specMode){ if(el.style.display!=='none') el.style.display='none'; return; }
+  el.style.display='block';
+  const k=s.place.length;
+  setHTML(el,`<div style="color:#ffd166;font-weight:700;margin-bottom:6px">放置 AI ${k+1}/${AIS.length}</div><div style="margin-bottom:8px">下一個：<b style="color:${FAC_COLOR[AIS[k]]}">${FAC_NAME[AIS[k]]}</b><br><span style="color:#7d93a8">在地圖上點擊陸地節點作為它的起始點</span></div><div class="row"><button class="mini" onclick="undoPlace()">撤銷上一個</button><button class="mini pri" onclick="autoPlaceRest()">其餘隨機並開始</button></div>`);
+}
 function pickStart(id){
   const s=state;
   assignFactions(id);
   s.setup=false;
-  computeSupply();
+  computeSupply(); computeVision();
   updateCameraToPlayer();
   paused=false; $('btnPause').textContent='暫停';
   saveGame();
@@ -541,11 +859,11 @@ function assignFactions(startId){
   }
   for(const f of PLAYABLE){
     const cap=s.capitals[f], n=s.nodes[cap];
-    n.owner=f; n.income=Math.max(n.income,6);
+    n.owner=f; n.income+=3; n.popCap+=15; n.popGrowth+=0.25;
     for(const nb of s.adj[cap]) if(s.nodes[nb].owner==='neutral') s.nodes[nb].owner=f;
   }
   for(const f of PLAYABLE){
-    createArmy(f,s.capitals[f],f==='player'?{rifle:6,mg:2,mbt:1}:arch(f).tpl,FAC_NAME[f]+'第1連');
+    createArmy(f,s.capitals[f],f==='player'?{rifle:6,mg:2,mbt:1,apc:1}:arch(f).tpl,FAC_NAME[f]+'第1連');
   }
 }
 
@@ -557,18 +875,33 @@ function updateCameraToPlayer(){
 /* ============================================================
    軍隊（數值全部快取，recalc 只在編制改變時呼叫）
    ============================================================ */
+function subOnly(a){ const n=(a.eq.sub||0)+(a.eq.nsub||0); return n>0&&n===a.units; }
 function recalc(a){
+  let dom=null;
+  for(const k in a.eq){ if(!(a.eq[k]>0)) continue; const d=EQ[k].dom; if(d==='sea'){ dom='sea'; break; } if(d==='air') dom='air'; else if(!dom) dom='land'; }
+  const cg=k=>(dom==='air'&&EQ[k].pax)||(dom==='sea'&&EQ[k].dom==='land');
+  if(dom==='air' && a.eq.para>0){ const cap=(a.eq.transport||0)*PARA_CAP; if(a.eq.para>cap){ if(cap>0) a.eq.para=cap; else delete a.eq.para; } }
+  if(dom==='sea'){
+    const capP=(a.eq.transportship||0)*SHIP_CAP; let cp=0; const ks=[];
+    for(const k in a.eq) if(a.eq[k]>0 && EQ[k].dom==='land'){ cp+=a.eq[k]*EQ[k].pop; ks.push(k); }
+    if(cp>capP){
+      ks.sort((x,y)=>EQ[x].cost-EQ[y].cost);
+      for(const k of ks){ while(a.eq[k]>0 && cp>capP){ a.eq[k]--; cp-=EQ[k].pop; } if(a.eq[k]<=0) delete a.eq[k]; if(cp<=capP) break; }
+    }
+  }
   let val=0, units=0, wex=0;
   const pw=[0,0,0,0], comp={s:0,h:0,a:0,n:0,sub:0};
-  let dom=null, drone=0, eng=0, truck=0, carrier=0, asw=0;
+  let bw=0, bk=null, drone=0, eng=0, truck=0, carrier=0, asw=0;
   for(const k in a.eq){
     const n=a.eq[k]; if(!(n>0)) continue;
     const e=EQ[k];
-    units+=n; val+=n*e.cost; wex+=n*e.cost*(e.ex||1);
+    units+=n; val+=n*e.cost;
+    if(cg(k)) continue;
+    wex+=n*e.cost*(e.ex||1);
+    if(n*e.cost>bw){ bw=n*e.cost; bk=k; }
     for(let i=0;i<4;i++) pw[i]+=n*e.v[i];
     comp[e.cls]+=n*e.cost;
-    if(k==='sub') comp.sub+=n*e.cost;
-    if(!dom) dom=e.dom;
+    if(k==='sub'||k==='nsub') comp.sub+=n*e.cost;
     if(k==='drone') drone+=n;
     else if(k==='engineer') eng+=n;
     else if(k==='truck') truck+=n;
@@ -577,13 +910,21 @@ function recalc(a){
   }
   a.val=val; a.units=units; a.wex=wex||1; a.pw=pw; a.comp=comp; a.dom=dom;
   a.fl={drone,eng,truck,carrier,asw};
+  a.ammoMax=dom==='land'?30+10*truck:0;
+  if(a.msl||a.mq){ const cap=(a.eq.nsub||0)*4; if(!cap){ delete a.msl; delete a.mq; } else { let tot=0; for(const k in a.msl) tot+=a.msl[k]; if(tot>cap){ const r=cap/tot; for(const k in a.msl) a.msl[k]=Math.floor(a.msl[k]*r); } } }
+  a.ammo=a.ammo==null?a.ammoMax:Math.min(a.ammo,a.ammoMax);
+  { let v=dom==='land'?1:2; for(const k in a.eq) if(a.eq[k]>0 && !cg(k) && VIS[k]>v) v=VIS[k]; a.vis=v; }
+  { let oth=0; for(const k in a.eq){ const n=a.eq[k]; if(n>0 && EQ[k].dom==='air' && k!=='tanker' && !cg(k)) oth+=n; }
+    a.tk = oth>0 ? Math.min(1,(a.eq.tanker||0)*TANK_CAP/oth) : 0; }
+  a.ico=bk?EQ[bk].ico:'inf';
+  calcSpeed(a);
 }
 
 function createArmy(faction,nodeId,eq,name){
   const a={
     id:state.nextArmyId++, faction, node:nodeId,
     from:null,to:null,prog:0,path:[],
-    eq:Object.assign({},eq), fr:{},
+    eq:Object.assign({},eq), fr:{}, fuel:100,
     name:name||autoName(faction),
   };
   recalc(a);
@@ -614,6 +955,7 @@ function applyDamage(a, d, kills){
   }
   for(const k in a.eq){
     const n=a.eq[k]; if(n<=0) continue;
+    if(isCargo(a,k)) continue;
     const e=EQ[k];
     const share=d*(n*e.cost*(e.ex||1))/a.wex;
     const f=(a.fr[k]||0)+share/e.cost;
@@ -638,18 +980,49 @@ function damageGroup(arr, d, kills){
    ============================================================ */
 function computeSupply(){
   const s=state, L=s.L, owned={};
+  // 各海域的武裝艦隊駐留情況 → 對各陣營的「敵控海域」
+  const armed={};
+  for(const a of s.armies){
+    if(a.dom!=='sea'||a.from!=null||a.node<L||a.units<=0) continue;
+    if(!(a.pw[0]+a.pw[1]+a.pw[2]+a.pw[3]>0)) continue;
+    (armed[a.node] ||= new Set()).add(a.faction);
+  }
+  const hostile={};
+  for(const f of PLAYABLE){ const h=new Set(); for(const id in armed){ const S=armed[id]; if(!S.has(f)){ for(const g of S) if(g!==f){ h.add(+id); break; } } } hostile[f]=h; }
+  s.seaBlk=new Set();
   for(const f of PLAYABLE) owned[f]=[];
   for(let i=0;i<L;i++){ const o=s.nodes[i].owner; if(o!=='neutral' && owned[o]) owned[o].push(i); }
-  s.owned=owned;
+  s.owned=owned; s.popCap={};
+  for(const f of PLAYABLE){ let c=0; for(const i of owned[f]) c+=s.nodes[i].popCap; s.popCap[f]=c; }
   for(const f of PLAYABLE){
     const seen=new Set(), q=[], cap=s.capitals[f];
     // 補給樞紐：首都 + 所有己方城市；都沒有時任取一個己方節點
-    const src=owned[f].filter(i=>i===cap || s.nodes[i].terrain==='city');
-    if(!src.length && owned[f].length) src.push(owned[f][0]);
+    const B=s.blk||new Set();
+    let src=owned[f].filter(i=>!B.has(i) && (i===cap || s.nodes[i].terrain==='city'));
+    if(!src.length && owned[f].length){ const o=owned[f].find(i=>!B.has(i)); if(o!=null) src.push(o); }
     for(const i of src){ seen.add(i); q.push(i); }
     while(q.length){
       const id=q.pop();
-      for(const nb of s.adj[id]) if(!seen.has(nb) && s.nodes[nb].owner===f){ seen.add(nb); q.push(nb); }
+      for(const nb of s.adj[id]) if(!seen.has(nb) && !B.has(nb) && s.nodes[nb].owner===f){ seen.add(nb); q.push(nb); }
+    }
+    // 海運補給：與己方補給網連通且未被敵艦封鎖的海路，可把島嶼港口納入補給
+    {
+      const hs=hostile[f]; let changed=true, it=0;
+      while(changed && it++<6){
+        changed=false;
+        const lane=new Set(), q=[];
+        for(const id of seen) for(const sid of s.lk[id]) if(!hs.has(sid) && !lane.has(sid)){ lane.add(sid); q.push(sid); }
+        while(q.length){ const x=q.pop(); for(const nb of s.adj[x]){ if(nb<L||lane.has(nb)||hs.has(nb)) continue; lane.add(nb); q.push(nb); } }
+        for(const id of owned[f]){
+          if(seen.has(id)||B.has(id)) continue;
+          if(!s.lk[id].some(sid=>lane.has(sid))) continue;
+          const st=[id]; seen.add(id);
+          while(st.length){ const x=st.pop(); for(const nb of s.adj[x]) if(nb<L && !seen.has(nb) && !B.has(nb) && s.nodes[nb].owner===f){ seen.add(nb); st.push(nb); } }
+          changed=true;
+        }
+      }
+      // 海上封鎖：敵艦駐守的海域，使其相連的己方海岸節點收入大減
+      for(const id of owned[f]) if(s.lk[id].some(sid=>hs.has(sid))) s.seaBlk.add(id);
     }
     s.supply[f]=seen;
     const sea=new Set(); let front=[];
@@ -660,10 +1033,10 @@ function computeSupply(){
       front=nx;
     }
     s.seaSup[f]=sea;
-    s.carrier[f]=new Set();
+    s.carrier[f]=new Set(); s.carrierPos=s.carrierPos||{}; s.carrierPos[f]=[];
   }
   for(const a of s.armies){
-    if(a.from==null && a.fl.carrier>0 && s.carrier[a.faction]) s.carrier[a.faction].add(a.node);
+    if(a.from==null && a.fl.carrier>0 && s.carrier[a.faction]){ s.carrier[a.faction].add(a.node); const cn=s.nodes[a.node]; s.carrierPos[a.faction].push([cn.wx,cn.wy]); }
   }
 }
 
@@ -671,7 +1044,7 @@ function isSupplied(a){
   if(a.from!=null) return true;
   const s=state, f=a.faction;
   if(a.dom==='sea') return s.seaSup[f].has(a.node);
-  if(a.dom==='air') return s.supply[f].has(a.node) || s.carrier[f].has(a.node);
+  if(a.dom==='air') return airBase(a) || (a.fuel==null||a.fuel>20);
   return s.supply[f].has(a.node);
 }
 
@@ -761,16 +1134,20 @@ function moveArmies(nm){
     if(a.from==null) continue;
     const A=s.nodes[a.from], B=s.nodes[a.to];
     const dist=Math.max(20,Math.hypot(B.wx-A.wx,B.wy-A.wy));
-    const sp=SPD[a.dom||'land']*clamp(1/(1+a.val/1500),0.45,1);
+    let sp=a.spd||SPD[a.dom||'land'];
+    if(a.dom==='land' && s.blk && s.blk.size && (s.blk.has(a.from)||s.blk.has(a.to))) sp*=0.6;
     a.prog+=sp/dist;
     if(a.prog>=1){
-      const n=a.to;
+      const n=a.to, over=(a.prog-1)*dist;
       a.node=n; a.from=null; a.to=null; a.prog=0;
       if(a.path&&a.path.length){
         const blocked=(nm.get(n)||[]).some(x=>x.faction!==a.faction);
         if(blocked) a.path=[];
-        else { const nx=a.path.shift(); a._pass=n; a.from=n; a.to=nx; a.node=null; }
+        else { const nx=a.path.shift(); a._pass=n; a.from=n; a.to=nx; a.node=null;
+          const d2=Math.max(20,Math.hypot(s.nodes[nx].wx-s.nodes[n].wx,s.nodes[nx].wy-s.nodes[n].wy));
+          a.prog=Math.min(0.9,over/d2); }
       }
+      if(a.from==null && a.dom==='air' && a.eq.para>0 && n<s.L && s.nodes[n].owner!==a.faction) dropPara(a);
     }
     if(a.from!=null){
       const k=a.from+'>'+a.to;
@@ -813,35 +1190,51 @@ function doTick(){
   const s=state;
   if(!s||s.gameOver||s.setup) return;
   s.tick++;
+  strategicTick();
 
   const nm0=buildNodeMap();
   moveArmies(nm0);
+  computeVision();
 
   let nm=buildNodeMap();
+  buildAirSrc();
   resolveCombat(nm);
   purge(); nm=buildNodeMap();
+  rangedFire(nm);
+  purge(); nm=buildNodeMap();
+  buildAirSrc(); areaDefense();
+  purge(); nm=buildNodeMap();
+  computeBlockade();
   shoreFire(nm);
   purge(); nm=buildNodeMap();
 
   captureNodes(nm);
   computeSupply();
+  ammoTick(nm); engineering(nm);
   autoMerge();
   advanceFronts(nm);
 
-  // 空軍燃料損耗
+  // 空軍燃料：飛行消耗、己方領地/航母上緩慢回復、境外滯空消耗，歸零則墜毀
   for(const a of s.armies){
-    if(a.dom==='air' && a.from==null && !isSupplied(a)){
-      applyDamage(a, a.val*0.06, {});
-    } else if(a.dom==='air' && a.from!=null){
-      applyDamage(a, a.val*0.015, {});
+    if(a.dom!=='air') continue;
+    if(a.fuel==null) a.fuel=100;
+    const burn=1-TANK_SAVE*(a.tk||0);
+    if(a.from!=null) a.fuel-=FUEL_FLY*burn;
+    else if(airBase(a)) a.fuel=Math.min(100,a.fuel+FUEL_REFILL);
+    else a.fuel-=FUEL_IDLE*burn;
+    if(a.fuel<=0){
+      a.fuel=0; applyDamage(a,a.val*0.1,{});
+      if(a.faction==='player' && s.tick%3===0) log(`「${a.name}」燃料耗盡，飛機墜毀中！`,'bad');
     }
   }
   purge();
 
   for(const f of PLAYABLE){
     let inc=0;
-    for(let i=0;i<s.L;i++){ const nd=s.nodes[i]; if(nd.owner===f && s.supply[f].has(i)) inc+=nd.income; }
-    s.res[f]+=inc;
+    let gro=0;
+    for(let i=0;i<s.L;i++){ const nd=s.nodes[i]; if(nd.owner===f && s.supply[f].has(i)){ inc+=nd.income*(s.seaBlk&&s.seaBlk.has(i)?0.4:1); gro+=nd.popGrowth*(s.seaBlk&&s.seaBlk.has(i)?0.6:1); } }
+    inc*=1-Math.min(0.5,Math.max(0,-s.pop[f])*0.03);   // 人口赤字拖累收入
+    s.res[f]+=inc; s.pop[f]=Math.min(s.popCap[f],s.pop[f]+gro);
   }
 
   for(const f of AIS) aiTurn(f);
@@ -863,7 +1256,7 @@ function captureNodes(nm){
     }
     const nd=s.nodes[nid];
     if(f && !multi && nd.owner!==f){
-      const was=nd.owner; nd.owner=f;
+      const was=nd.owner; nd.owner=f; nd.fort=Math.floor((nd.fort||0)/2); nd.fortP=0;
       if(f==='player') log(`佔領 ${nd.name}。`,'good');
       else if(was==='player') log(`失去 ${nd.name}！`,'bad');
     }
@@ -873,6 +1266,336 @@ function captureNodes(nm){
 /* ============================================================
    戰鬥
    ============================================================ */
+/* ============================================================
+   第一層戰鬥模型：按目標類別結算 + 前後排 + 地形 + 綜合行軍速度
+   ============================================================ */
+const CLS4=['s','h','a','n'];
+/* 貨物：運輸機上的傘兵、運輸艦上的陸軍單位——不參戰、不被當成目標，隨載具沉沒而損失 */
+function isCargo(a,k){ const e=EQ[k]; return (a.dom==='air'&&e.pax)||(a.dom==='sea'&&e.dom==='land'); }
+const CLS_NAME={s:'步兵/軟目標',h:'裝甲載具',a:'空中目標',n:'艦船'};
+/* 前排：步兵、坦克；後排：炮兵、防空、補給、偵察（前排未被打穿時不易被普通火力命中） */
+const ROW={recon:'f',destroyer:'f',cruiser:'f',missileboat:'f',sub:'f',transportship:'r',carrier:'r',para:'f',rifle:'f',mg:'f',atgm:'f',sniper:'f',mbt:'f',ifv:'f',apc:'f',engineer:'f',
+           mortar:'r',spg:'r',mlrs:'r',sam:'r',drone:'r',truck:'r'};
+/* 縱深打擊：無視前排直接命中後排 */
+const DEEP={heli:1,fighter:1,bomber:1,mlrs:1,spg:1,cruiser:1,destroyer:1,missileboat:1};
+const GRP={recon:'arm',para:'inf',rifle:'inf',mg:'inf',atgm:'inf',sniper:'inf',mortar:'inf',mbt:'arm',ifv:'arm',apc:'arm',spg:'arm'};
+const TMOD={arm:{plain:1.15,coast:1.05,city:0.8,mountain:0.65},inf:{plain:1,coast:1,city:1.15,mountain:1.25}};
+function tmod(k,terr){ const g=GRP[k]; return g?(TMOD[g][terr]||1):1; }
+
+/* 各單位自身速度（世界像素/回合）。整支部隊取最慢者；步兵被載具載滿時以載具速度行進 */
+const UNIT_SPD={recon:40,transportship:62,para:8,transport:90,tanker:85,rifle:8,mg:7,atgm:7,sniper:8,mortar:6,drone:30,mbt:26,ifv:24,apc:22,spg:20,mlrs:22,sam:20,
+  engineer:14,truck:18,heli:90,fighter:120,bomber:85,destroyer:75,missileboat:95,cruiser:62,sub:56,carrier:48};
+const FOOT={para:1,rifle:1,mg:1,atgm:1,sniper:1,mortar:1};
+const CAPY={apc:8,ifv:6,truck:10};
+function calcSpeed(a){
+  let foot=0,cap=0,footMin=1e9,footBy='',vMin=1e9,vBy='';
+  for(const k in a.eq){
+    const n=a.eq[k]; if(!(n>0)) continue;
+    if(isCargo(a,k)) continue;
+    const sp=UNIT_SPD[k]||20;
+    if(FOOT[k]){ foot+=n; if(sp<footMin){ footMin=sp; footBy=EQ[k].name; } }
+    else if(sp<vMin){ vMin=sp; vBy=EQ[k].name; }
+    cap+=n*(CAPY[k]||0);
+  }
+  if(foot>0 && cap<foot){ a.spd=Math.min(footMin,vMin); a.spdBy=footBy+'（載具不足，步行）'; }
+  else if(vMin<1e9){ a.spd=vMin; a.spdBy=vBy+(foot>0?'（步兵已乘載）':''); }
+  else { a.spd=20; a.spdBy='-'; }
+}
+
+/* 對某一類別的敵方單位結算傷害；後排單位受普通火力時按曝光度折減 */
+/* ===== 第二層：制空權 / 防空攔截 / 封鎖 / 空降 ===== */
+function buildAirSrc(){
+  const s=state, L=[];
+  for(const a of s.armies){
+    if(a.from!=null || a.units<=0) continue;
+    const nd=s.nodes[a.node];
+    if(a.dom==='air' && a.eq.fighter>0 && (a.fuel==null||a.fuel>10)) L.push({f:a.faction,x:nd.wx,y:nd.wy,id:a.node,w:a.eq.fighter*EQ.fighter.cost,p:a.eq.fighter*16,k:'f',a});
+    if(a.dom==='land' && a.eq.sam>0) L.push({f:a.faction,x:nd.wx,y:nd.wy,id:a.node,w:a.eq.sam*EQ.sam.cost,p:a.eq.sam*24,k:'s',a});
+  }
+  s._air=L;
+}
+function airScore(f,nid){
+  const s=state, nd=s.nodes[nid]; let sc=0;
+  for(const r of s._air||[]){
+    if(r.f!==f) continue;
+    const d=Math.hypot(r.x-nd.wx,r.y-nd.wy);
+    if(r.k==='f'){ if(d<=R_FGT) sc+=r.w*(1-d/(R_FGT*1.25)); }
+    else if(d<=R_SAM) sc+=r.w*(1-d/(R_SAM*1.27));
+  }
+  return sc;
+}
+/* 該陣營在節點的制空比例 0~1（雙方都沒有防空/戰鬥機 = 0.5） */
+function airSup(f,nid){
+  let me=airScore(f,nid), foe=0;
+  for(const g of PLAYABLE) if(g!==f) foe+=airScore(g,nid);
+  return (me+60)/(me+foe+120);
+}
+/* 射程內節點（結果按節點永久快取，地圖拓撲不變） */
+function nearLand(nid,r){
+  const s=state, m=(s._nl ||= new Map()), key=nid*8+r; let v=m.get(key); if(v) return v;
+  const dist=new Map([[nid,0]]); let fr=[nid]; v=[];
+  for(let d=1; d<=r; d++){
+    const nx=[];
+    for(const i of fr) for(const j of s.adj[i]){ if(j>=s.L||dist.has(j)) continue; dist.set(j,d); nx.push(j); v.push([j,d]); }
+    fr=nx;
+  }
+  m.set(key,v); return v;
+}
+function nearAir(nid,rad){
+  const s=state, m=(s._na ||= new Map()), key=nid*4096+rad; let v=m.get(key); if(v) return v;
+  const A=s.nodes[nid]; v=[];
+  for(let j=0;j<s.L;j++){ if(j===nid) continue; const d=Math.hypot(s.nodes[j].wx-A.wx,s.nodes[j].wy-A.wy); if(d<=rad) v.push([j,d/CELL]); }
+  m.set(key,v); return v;
+}
+function nearAny(nid,rad){
+  const s=state, m=(s._nn ||= new Map()), key=nid*4096+rad; let v=m.get(key); if(v) return v;
+  const A=s.nodes[nid]; v=[];
+  for(let j=0;j<s.nodes.length;j++){ if(j===nid) continue; const d=Math.hypot(s.nodes[j].wx-A.wx,s.nodes[j].wy-A.wy); if(d<=rad) v.push([j,d/CELL]); }
+  m.set(key,v); return v;
+}
+function fireRange(a){
+  const o=[];
+  if(a.dom==='sea'){ for(const k in NRNG) if(a.eq[k]>0) o.push([k,NRNG[k]]); return o; }
+  if(a.dom==='land'){ for(const k in RNG) if(a.eq[k]>0) o.push([k,RNG[k]]); }
+  else if(a.dom==='air'){ for(const k in ARNG) if(a.eq[k]>0) o.push([k,ARNG[k]]); }
+  return o;
+}
+/* 間接火力：炮兵/空軍不必進入同一節點，可打擊射程內的敵軍（不會被近戰還擊，但會遭敵方炮兵/防空反擊） */
+function rangedFire(nm){
+  const s=state;
+  for(const A of s.armies){
+    if(A.from!=null||A.units<=0) continue;
+    const fk=fireRange(A); if(!fk.length) continue;
+    if(A.dom==='air' && A.fuel!=null && A.fuel<=20) continue;
+    if((nm.get(A.node)||[]).some(x=>x.faction!==A.faction)) continue;   // 已陷入近戰，由近戰處理
+    const isAir=A.dom==='air', isSea=A.dom==='sea';
+    const maxR=Math.max(...fk.map(x=>x[1]));
+    const cand=isSea?nearAny(A.node,maxR*CELL):isAir?nearAir(A.node,maxR*CELL):nearLand(A.node,maxR);
+    const sm=(!isSupplied(A)?(A.fl.truck?0.7:0.45):1)*ammoMul(A)*(A.disorg>s.tick?0.5:1);
+    const src=s.nodes[A.node];
+    let fired=false;
+    for(const [tid,d] of cand){
+      const arr=nm.get(tid); if(!arr) continue;
+      if(s.vis && s.vis[A.faction] && !s.vis[A.faction][tid]) continue;   // 看不見就打不到：需要偵察
+      const byF={};
+      for(const x of arr) if(x.faction!==A.faction && x.units>0) (byF[x.faction] ||= []).push(x);
+      const tn=s.nodes[tid];
+      for(const g in byF){
+        const foes=byF[g];
+        const V={s:0,h:0,a:0,n:0}; let Fv=0,Rv=0;
+        for(const x of foes) for(const k in x.eq){
+          const n=x.eq[k]; if(!(n>0)) continue; const e=EQ[k];
+          if(isCargo(x,k)) continue;
+          V[e.cls]+=n*e.cost; if(ROW[k]==='f') Fv+=n*e.cost; else if(ROW[k]==='r') Rv+=n*e.cost;
+        }
+        const screen=Rv>0?Math.min(1,Fv/(Rv*0.5)):1, expo=0.12+0.88*(1-screen);
+        const gDef=(tn.owner===g)?tn.defBonus+(tn.fort||0)*FORT_K:0;
+        const pool=[[0,0],[0,0],[0,0],[0,0]], used={};
+        for(const [k,r] of fk){
+          if(d>r+1e-6) continue;
+          const e=EQ[k]; let tot=0; const w=[0,0,0,0];
+          for(let i=0;i<4;i++) if(e.v[i]>0 && V[CLS4[i]]>0){ w[i]=e.v[i]; tot+=e.v[i]; }
+          if(!tot) continue;
+          let am=1; if(CAS[k]) am=clamp(airSup(A.faction,tid)*1.6,k==='heli'?0.6:0.3,1);
+          const base=A.eq[k]*sm*DMG_K*(isAir?0.9:isSea?0.6:RANGED_K)*am/(1+gDef), dp=DEEP[k]?1:0;
+          for(let i=0;i<4;i++) if(w[i]>0) pool[i][dp]+=base*e.v[i]*w[i]/tot;
+          used[k]=A.eq[k];
+        }
+        if(!Object.keys(used).length) continue;
+        fired=true; tn.fight=s.tick; src.fight=s.tick;
+        const kF={}, kA={};
+        for(let i=0;i<4;i++) for(let dp=0;dp<2;dp++) if(pool[i][dp]>0) hitClass(foes,CLS4[i],pool[i][dp],dp,expo,kF);
+        // 空襲遭防空反擊
+        if(isAir){
+          let aa=0, aaLo=0;
+          for(const x of foes) for(const k in x.eq){
+            const n=x.eq[k]; if(!(n>0)||x.dom==='air') continue; const e=EQ[k];
+            if(e.v[2]>0){ const p=n*e.v[2]*DMG_K*0.6; if(e.lo) aaLo+=p; else aa+=p; }
+          }
+          if(aa>0) hitClass([A],'a',aa,1,1,kA);
+          if(aaLo>0 && A.units>0) hitClass([A],'a',aaLo,1,1,kA,true);
+        }
+        if(fxOn){ const ec=V; for(const k in used){ const e=EQ[k]; if(e.fx) emitUnitFx(e.fx,used[k],src.wx+rnd(-10,10),src.wy+rnd(-6,6),tn.wx+rnd(-14,14),tn.wy+rnd(-10,10),ec); } }
+        reportKills(tn,[A.faction,g],{[A.faction]:kA,[g]:kF},isAir?'空襲':'砲擊支援');
+        if(A.units<=0) break;
+      }
+      if(A.units<=0) break;
+    }
+    if(fired && isAir) A.fuel=(A.fuel==null?100:A.fuel)-1.5;
+    if(fired && !isAir) useAmmo(A,1.5);
+  }
+}
+function areaDefense(){
+  const s=state, L=s.L, src=s._air||[];
+  if(!src.length) return;
+  for(const a of s.armies){
+    if(a.from!=null || a.dom!=='air' || a.units<=0) continue;
+    const X=a.faction, n=a.node;
+    const home = n<L ? s.nodes[n].owner===X : s.seaSup[X].has(n);
+    if(home) continue;
+    const nd=s.nodes[n];
+    const byF={};
+    for(const r of src){
+      if(r.f===X || r.id===n) continue;
+      const d=Math.hypot(r.x-nd.wx,r.y-nd.wy);
+      const rng=r.k==='f'?R_FGT:R_SAM;
+      if(d>rng) continue;
+      const k=r.p*DMG_K*1.0*(1-d/(rng*1.25));
+      const o=(byF[r.f] ||= {dmg:0,sam:0,fg:[]});
+      o.dmg+=k; if(r.k==='s') o.sam+=k; else o.fg.push(r.a);
+    }
+    for(const g in byF){
+      if(a.units<=0) break;
+      const o=byF[g], kills={}, kills2={};
+      hitClass([a],'a',o.dmg,1,1,kills);
+      if(o.sam>0 && a.units>0) hitClass([a],'a',o.sam*0.6,1,1,kills,false,k=>k==='heli');
+      // 闖入的戰鬥機反擊攔截機
+      if(a.eq.fighter>0 && o.fg.length) hitClass(o.fg,'a',a.eq.fighter*16*DMG_K*0.5,1,1,kills2);
+      if(Object.keys(kills).length||Object.keys(kills2).length){
+        nd.fight=s.tick;
+        reportKills(nd,[X,g],{[X]:kills,[g]:kills2},'防空攔截');
+      }
+    }
+  }
+}
+function computeBlockade(){
+  const s=state; if(!s.blkU) s.blkU={};
+  for(const a of s.armies){
+    if(a.from!=null || a.dom!=='air' || !(a.eq.bomber>0) || a.node>=s.L || a.units<=0) continue;
+    const o=s.nodes[a.node].owner;
+    if(o==='neutral' || o===a.faction) continue;
+    const prev=s.blkU[a.node];
+    if(!prev || prev.until<s.tick){
+      if(o==='player') log(`敵機封鎖 ${s.nodes[a.node].name}，該地補給中斷！`,'bad');
+      else if(a.faction==='player') log(`轟炸機開始封鎖 ${s.nodes[a.node].name}（敵方補給中斷）。`,'good');
+    }
+    s.blkU[a.node]={f:a.faction,until:s.tick+2};
+  }
+  const B=new Set();
+  for(const k in s.blkU){ if(s.blkU[k].until>=s.tick) B.add(+k); else delete s.blkU[k]; }
+  s.blk=B;
+}
+function cargoPopOf(a){ let c=0; for(const k in a.eq) if(a.eq[k]>0 && EQ[k].dom==='land') c+=a.eq[k]*EQ[k].pop; return c; }
+function loadShip(a,filter){
+  const s=state;
+  if(a.dom!=='sea'||!(a.eq.transportship>0)||a.from!=null||a.node<s.L) return 0;
+  let room=a.eq.transportship*SHIP_CAP-cargoPopOf(a), got=0;
+  for(const lid of s.lk[a.node]){
+    if(s.nodes[lid].owner!==a.faction) continue;
+    for(const b of s.armies){
+      if(b.faction!==a.faction||b.dom!=='land'||b.from!=null||b.node!==lid||b.units<=0) continue;
+      if(filter && !filter(lid,b)) continue;
+      for(const k of Object.keys(b.eq)){
+        const e=EQ[k];
+        while(b.eq[k]>0 && e.pop<=room){ b.eq[k]--; a.eq[k]=(a.eq[k]||0)+1; room-=e.pop; got++; }
+        if(!(b.eq[k]>0)) delete b.eq[k];
+      }
+      recalc(b);
+    }
+  }
+  if(got) recalc(a);
+  purge();
+  return got;
+}
+/* 登陸掩護：海上有驅逐艦/巡洋艦護航、空中有戰鬥機/防空制空，缺一都要付出代價 */
+function coverInfo(a,tid){
+  const s=state, f=a.faction; let navy=false;
+  for(const x of s.armies) if(x.faction===f && x.dom==='sea' && x.node===a.node && x.from==null && (x.eq.destroyer>0||x.eq.cruiser>0)) navy=true;
+  buildAirSrc();
+  return {navy, air:airSup(f,tid)>=0.6};
+}
+function landPenalty(a,tid){
+  const s=state, nd=s.nodes[tid];
+  if(nd.owner===a.faction) return {pen:0,navy:true,air:true,free:true};
+  const c=coverInfo(a,tid);
+  let pen=(c.navy?0:0.3)+(c.air?0:0.3);
+  const enemyHere=s.armies.some(x=>x.faction!==a.faction && x.from==null && x.node===tid && x.dom==='land');
+  if(nd.owner==='neutral' && !enemyHere) pen*=0.4;
+  return {pen,navy:c.navy,air:c.air,free:false};
+}
+function landShip(a,tid){
+  const s=state;
+  if(a.dom!=='sea'||a.from!=null||!s.lk[a.node]||!s.lk[a.node].includes(tid)) return null;
+  const cargo={}; let tot=0;
+  for(const k in a.eq) if(a.eq[k]>0 && EQ[k].dom==='land'){ cargo[k]=a.eq[k]; tot+=a.eq[k]; }
+  if(!tot) return null;
+  const P=landPenalty(a,tid), nd=s.nodes[tid];
+  let lost=0;
+  for(const k in cargo){
+    delete a.eq[k];
+    const lose=P.pen>0?Math.min(cargo[k],Math.floor(cargo[k]*P.pen+Math.random())):0;
+    lost+=lose; cargo[k]-=lose; if(cargo[k]<=0) delete cargo[k];
+  }
+  recalc(a);
+  const left=tot-lost;
+  if(left<=0){ if(a.faction==='player') log(`登陸 ${nd.name} 慘敗，全軍覆沒！`,'bad'); purge(); return null; }
+  const na=createArmy(a.faction,tid,cargo,'登陸部隊');
+  if(P.pen>0) na.disorg=s.tick+(P.pen>=0.5?5:3);
+  nd.fight=s.tick;
+  const why=P.free?'':`（${P.navy?'有':'無'}海上掩護、${P.air?'有':'無'}空中掩護${lost?`，損失 ${lost} 件`:''}）`;
+  if(a.faction==='player') log(`登陸 ${nd.name}：${left} 件上岸${why}。`,P.pen>=0.5?'bad':'good');
+  else if(nd.owner==='player') log(`敵軍在 ${nd.name} 登陸！`,'bad');
+  return na;
+}
+function uiLoad(id){ const a=state.armies.find(x=>x.id===id); if(!a) return; const g=loadShip(a); log(g?`裝載 ${g} 件陸軍單位。`:'港口沒有可裝載的己方陸軍（運輸艦須停在己方港口外的海域），或已滿載。','warn'); rebuildSidebar(); }
+function uiLand(id,tid){ const a=state.armies.find(x=>x.id===id); if(!a) return; const r=landShip(a,tid); if(r) state.selArmy=r.id; rebuildSidebar(); }
+function dropPara(a){
+  const s=state, n=a.eq.para|0;
+  if(n<=0 || a.from!=null || a.dom!=='air' || a.node>=s.L) return null;
+  delete a.eq.para; recalc(a);
+  const na=createArmy(a.faction,a.node,{para:n},'空降傘兵'); na.fuel=100;
+  const nd=s.nodes[a.node];
+  nd.fight=s.tick;
+  if(a.faction==='player') log(`傘兵 ×${n} 空降 ${nd.name}。`,'good');
+  else if(nd.owner==='player') log(`敵軍傘兵 ×${n} 空降 ${nd.name}！`,'bad');
+  return na;
+}
+function loadPara(a){
+  const s=state;
+  if(a.dom!=='air'||!(a.eq.transport>0)||a.from!=null||a.node>=s.L) return 0;
+  let room=a.eq.transport*PARA_CAP-(a.eq.para||0), got=0;
+  for(const b of s.armies){
+    if(room<=0) break;
+    if(b===a||b.faction!==a.faction||b.dom!=='land'||b.from!=null||b.node!==a.node||!(b.eq.para>0)) continue;
+    const t=Math.min(room,b.eq.para);
+    b.eq.para-=t; if(b.eq.para<=0) delete b.eq.para; recalc(b);
+    a.eq.para=(a.eq.para||0)+t; room-=t; got+=t;
+  }
+  if(got) recalc(a);
+  purge();
+  return got;
+}
+function uiLoadPara(id){ const a=state.armies.find(x=>x.id===id); if(!a) return; const g=loadPara(a); log(g?`裝載傘兵 ×${g}。`:'本節點沒有可裝載的傘兵，或運輸機已滿載（可直接購買傘兵班編入）。','warn'); rebuildSidebar(); }
+function uiDrop(id){ const a=state.armies.find(x=>x.id===id); if(!a) return; const r=dropPara(a); if(!r) log('無法空降：沒有傘兵，或位於海上/移動中。','warn'); else state.selArmy=r.id; rebuildSidebar(); }
+
+function hitClass(arr,cls,dmg,deep,expo,kills,lowOnly,flt){
+  const ents=[]; let tw=0;
+  for(const a of arr) for(const k in a.eq){
+    const n=a.eq[k]; if(!(n>0)) continue;
+    const e=EQ[k]; if(e.cls!==cls) continue;
+    if(isCargo(a,k)) continue;
+    if(lowOnly && HIGH[k]) continue;
+    if(flt && !flt(k)) continue;
+    let w=n*e.cost*(e.ex||1);
+    if(ROW[k]==='r' && !deep) w*=expo;
+    ents.push([a,k,n,e.cost*(e.hp||1),w]); tw+=w;
+  }
+  if(!ents.length||tw<=0) return;
+  const touched=new Set();
+  for(const [a,k,n,c,w] of ents){
+    const share=Math.min(dmg*w/tw, n*c);
+    const f=(a.fr[k]||0)+share/c;
+    const kn=Math.min(n,Math.floor(f));
+    a.fr[k]=kn>=n?0:f-kn;
+    if(kn>0){
+      kills[k]=(kills[k]||0)+kn;
+      if(n-kn<=0) delete a.eq[k]; else a.eq[k]=n-kn;
+      touched.add(a);
+    }
+  }
+  for(const a of touched) recalc(a);
+}
+
 function resolveCombat(nm){
   const s=state;
   for(const [nid,arr] of nm){
@@ -883,52 +1606,91 @@ function resolveCombat(nm){
 
     const nd=s.nodes[nid];
     nd.fight=s.tick;
+    const dbF=nd.defBonus+(nd.fort||0)*FORT_K;
     const groups={};
     for(const a of arr) (groups[a.faction] ||= []).push(a);
     const facs=Object.keys(groups);
+    // 破防：進攻方工程車會逐步拆除守方工事
+    if((nd.fort||0)>0) for(const f of facs){
+      if(f===nd.owner) continue;
+      let ec=0; for(const a of groups[f]) ec+=a.fl.eng||0;
+      if(ec>0){ nd.fortD=(nd.fortD||0)+0.25*ec; if(nd.fortD>=1){ nd.fortD-=1; nd.fort=Math.max(0,nd.fort-1); if(nd.owner==='player') log(`${nd.name} 的工事被敵方工兵拆除（Lv${nd.fort}）。`,'bad'); else if(f==='player') log(`工程車拆除了 ${nd.name} 的工事（Lv${nd.fort}）。`,'good'); } }
+    }
+    const supF={};
+    for(const f of facs) supF[f]=airSup(f,nid);
 
     const agg={};
     for(const f of facs){
-      const c={s:0,h:0,a:0,n:0,sub:0}, counts={};
-      let drone=false, eng=false, truck=false;
+      const V={s:0,h:0,a:0,n:0,al:0,hs:0}, counts={};
+      let Fv=0,Rv=0,drone=false,eng=false,truck=false;
       for(const a of groups[f]){
-        c.s+=a.comp.s; c.h+=a.comp.h; c.a+=a.comp.a; c.n+=a.comp.n; c.sub+=a.comp.sub;
         if(a.fl.drone) drone=true; if(a.fl.eng) eng=true; if(a.fl.truck) truck=true;
-        for(const k in a.eq) counts[k]=(counts[k]||0)+a.eq[k];
+        for(const k in a.eq){
+          const n=a.eq[k]; if(!(n>0)) continue;
+          const e=EQ[k], v=n*e.cost;
+          if(isCargo(a,k)) continue;
+          counts[k]=(counts[k]||0)+n; V[e.cls]+=v; if(e.cls==='a' && !HIGH[k]) V.al+=v; if(k==='sub'||k==='nsub') V.hs+=v;
+          if(ROW[k]==='f') Fv+=v; else if(ROW[k]==='r') Rv+=v;
+        }
       }
-      agg[f]={comp:c,drone,eng,truck,counts};
+      const screen=Rv>0?Math.min(1,Fv/(Rv*0.5)):1;
+      agg[f]={comp:V,counts,det:!!(counts.destroyer>0||counts.heli>0),drone,eng,truck,expo:0.12+0.88*(1-screen),total:V.s+V.h+V.a+V.n};
     }
 
-    const dmg={}; for(const f of facs) dmg[f]=0;
-    for(const f of facs) for(const g of facs){
-      if(f===g) continue;
-      const ec=agg[g].comp;
-      const tot=(ec.s+ec.h+ec.a+ec.n)||1;
-      const rs=ec.s/tot, rh=ec.h/tot, ra=ec.a/tot, rn=ec.n/tot, rsub=ec.sub/tot;
-      let bonus=(f===nd.owner) ? nd.defBonus : 0;
-      if(bonus>0 && agg[f===g?f:g].eng) bonus=bonus;      // 防守方加成
-      // 進攻方帶工程車 → 削弱守方加成
-      const gBonus=(g===nd.owner) ? nd.defBonus*(agg[f].eng?0.5:1) : 0;
-      let atk=0;
-      for(const a of groups[f]){
-        let p=a.pw[0]*rs+a.pw[1]*rh+a.pw[2]*ra+a.pw[3]*rn;
-        if(a.fl.asw && rsub>0) p+=a.fl.asw*3*rsub;       // 驅逐艦反潛
-        if(!isSupplied(a)) p*=(agg[f].truck?0.7:0.45);
-        atk+=p;
+    // 每件單位把火力按「自己擅長且對方真的有」的類別分配；打不到的類別傷害為零
+    const pool={}, note={}, waste={};
+    for(const g of facs) pool[g]=[[0,0],[0,0],[0,0],[0,0],[0,0]];
+    const defOf=(V,k,i)=>(i===2&&EQ[k].lo)?V.al:V[CLS4[i]];
+    for(const f of facs){
+      let best=null, bd=0, wasted=0;
+      const uni={s:0,h:0,a:0,n:0,al:0};
+      for(const g of facs) if(g!==f){ for(const c of [...CLS4,'al']) uni[c]+=agg[g].comp[c]; if(!agg[f].det) uni.n-=agg[g].comp.hs; }
+      for(const k in agg[f].counts){
+        const v=EQ[k].v; let ok=false;
+        for(let i=0;i<4;i++) if(v[i]>0 && defOf(uni,k,i)>0) ok=true;
+        if(!ok && (v[0]+v[1]+v[2]+v[3])>0) wasted+=agg[f].counts[k]*EQ[k].cost;
       }
-      atk*=(1+(f===nd.owner?nd.defBonus:0)) / (1+gBonus);
-      if(agg[f].drone) atk*=1.1;
-      dmg[g]+=atk;
+      for(const g of facs){
+        if(f===g) continue;
+        const defV=(agg[f].det||!(agg[g].comp.hs>0))?agg[g].comp:Object.assign({},agg[g].comp,{n:agg[g].comp.n-agg[g].comp.hs});
+        const gBonus=(g===nd.owner)?dbF*(agg[f].eng?0.5:1):0;
+        const mulF=(1+(f===nd.owner?dbF:0))/(1+gBonus)*(agg[f].drone?1.1:1);
+        const frac={};
+        for(const k in agg[f].counts){
+          const v=EQ[k].v; let tot=0; const w=[0,0,0,0];
+          for(let i=0;i<4;i++) if(v[i]>0 && defOf(defV,k,i)>0){ w[i]=v[i]; tot+=v[i]; }
+          if(tot>0) frac[k]=w.map(x=>x/tot);
+        }
+        for(const a of groups[f]){
+          const sm=(!isSupplied(a)?(agg[f].truck?0.7:0.45):1)*(a.disorg>s.tick?0.5:1)*ammoMul(a);
+          for(const k in a.eq){
+            const fr=frac[k]; if(!fr) continue;
+            const e=EQ[k];
+            if(isCargo(a,k)) continue;
+            let am=1;
+            if(CAS[k]) am=clamp(supF[f]*1.6,k==='heli'?0.6:0.3,1);
+            if(a._casT===s.tick) am*=0.6;
+            const base=a.eq[k]*sm*mulF*tmod(k,nd.terrain)*DMG_K*am, dp=DEEP[k]?1:0;
+            for(let i=0;i<4;i++) if(fr[i]>0){
+              const d=base*e.v[i]*fr[i];
+              pool[g][(i===2&&e.lo)?4:i][dp]+=d;
+              if(d>bd){ bd=d; best=[k,i]; }
+            }
+          }
+        }
+      }
+      note[f]=best; waste[f]=agg[f].total>0?wasted/agg[f].total:0;
     }
 
     spawnCombatFx(nd,facs,agg);
 
-    const killsBy={};
-    for(const g of facs){
-      const k={}; killsBy[g]=k;
-      damageGroup(groups[g], dmg[g]*DMG_K, k);
+    const killsBy={}; for(const g of facs) killsBy[g]={};
+    for(const g of facs) for(let i=0;i<5;i++) for(let dp=0;dp<2;dp++){
+      const d=pool[g][i][dp];
+      if(d>0) hitClass(groups[g],i===4?'a':CLS4[i],d,dp,agg[g].expo,killsBy[g],i===4,(i===3&&!facs.some(h=>h!==g&&agg[h].det))?(k=>k!=='sub'&&k!=='nsub'):null);
     }
-    reportKills(nd,facs,killsBy);
+    reportKills(nd,facs,killsBy,'戰鬥',{note,waste});
+    for(const f of facs) for(const a of groups[f]) if(a.dom==='land') useAmmo(a,1);
   }
 }
 
@@ -961,7 +1723,7 @@ function shoreFire(nm){
         nd.fight=s.tick; sn.fight=s.tick;
         const k1={}, k2={};
         damageGroup(foes,out,k1);
-        damageGroup(ships,back,k2);
+        damageGroup(ships.filter(x=>!subOnly(x)),back,k2);
         if(fxOn){
           spawnShoreFx(sn,nd,sc,FAC_COLOR[f]);
           spawnShoreFx(nd,sn,fc,FAC_COLOR[foes[0].faction],true);
@@ -973,16 +1735,15 @@ function shoreFire(nm){
   }
 }
 
-function reportKills(nd,facs,killsBy,tag){
+function reportKills(nd,facs,killsBy,tag,extra){
   const s=state;
-  let involvesPlayer=false, any=false;
+  let any=false;
   const parts=[];
   for(const f of facs){
     const k=killsBy[f]||{};
     const ks=Object.keys(k).sort((a,b)=>k[b]*EQ[b].cost-k[a]*EQ[a].cost);
     if(!ks.length) continue;
     any=true;
-    if(f==='player') involvesPlayer=true;
     const top=ks.slice(0,2).map(x=>`${EQ[x].name}×${k[x]}`).join('、');
     parts.push(`${FAC_NAME[f]}損失 ${top}`);
     if(fxOn){
@@ -991,8 +1752,28 @@ function reportKills(nd,facs,killsBy,tag){
       fxPush({k:'text',t0:performance.now()+rnd(0,500),dur:1300,x1:x,y1:y-14,txt,col:FAC_COLOR[f]});
     }
   }
-  if(any && facs.includes('player') && involvesPlayer || (any && facs.includes('player'))){
-    log(`${tag||'戰鬥'}@${nd.name}：${parts.join('；')}`,'fight');
+  if(facs.includes('player') && (any || (extra&&extra.waste&&extra.waste.player>0.3))){
+    let why='';
+    if(extra){
+      const w=[];
+      for(const f of facs){
+        const b=extra.note&&extra.note[f];
+        if(b){
+          const e=EQ[b[0]], vs=e.v.filter(x=>x>0), mean=vs.reduce((p,c)=>p+c,0)/Math.max(1,vs.length), m=e.v[b[1]]/Math.max(0.1,mean);
+          w.push(m>=1.5?`${FAC_NAME[f]}的${e.name}剋制${CLS_NAME[CLS4[b[1]]]} ×${m.toFixed(1)}`:`${FAC_NAME[f]}的${e.name}主打${CLS_NAME[CLS4[b[1]]]}`);
+        }
+        const ws=extra.waste&&extra.waste[f];
+        if(ws>0.3) w.push(`${FAC_NAME[f]}約${Math.round(ws*100)}%兵力無目標可打`);
+      }
+      const lv={};
+      for(const f of facs){ let s2=0; const k=killsBy[f]||{}; for(const x in k) s2+=k[x]*EQ[x].cost; lv[f]=s2; }
+      if(facs.length===2){
+        const [x,y]=facs; const lo=Math.min(lv[x],lv[y]), hi=Math.max(lv[x],lv[y]);
+        if(hi>0 && lv[x]!==lv[y]){ const win=lv[x]<lv[y]?x:y; w.unshift(`${FAC_NAME[win]}佔優（損失比 ${lo>0?'1:'+(hi/lo).toFixed(1):'0:'+Math.round(hi)}）`); }
+      }
+      if(w.length) why='｜'+w.join('；');
+    }
+    log(`${tag||'戰鬥'}@${nd.name}：${parts.join('；')||'無人傷亡'}${why}`,'fight');
   }
 }
 
@@ -1203,55 +1984,187 @@ function renderFx(z){
    AI
    ============================================================ */
 const ARCH=[
-  {land:['mbt','spg','mlrs','rifle','mg','mortar'],air:['fighter','bomber','heli'],sea:['cruiser','destroyer','missileboat'],tpl:{rifle:5,mbt:2,mg:2}},
-  {land:['sam','atgm','ifv','rifle','engineer','mortar'],air:['fighter','heli','bomber'],sea:['sub','destroyer','missileboat','carrier'],tpl:{rifle:5,atgm:2,sam:1,ifv:1}},
-  {land:['apc','ifv','mbt','sniper','rifle','truck','drone'],air:['bomber','heli','fighter'],sea:['destroyer','cruiser','sub'],tpl:{rifle:4,apc:2,ifv:2,drone:1}},
+  {land:['mbt','spg','mlrs','rifle','mg','mortar'],air:['fighter','bomber','heli','tanker'],sea:['cruiser','destroyer','missileboat'],tpl:{rifle:5,mbt:2,mg:2,apc:1}},
+  {land:['sam','atgm','ifv','rifle','engineer','mortar'],air:['fighter','heli','bomber'],sea:['sub','destroyer','missileboat','carrier'],tpl:{rifle:5,atgm:2,sam:1,ifv:2}},
+  {land:['apc','ifv','mbt','sniper','rifle','truck','drone','recon','engineer'],air:['bomber','heli','fighter'],sea:['destroyer','cruiser','sub'],tpl:{rifle:4,apc:2,ifv:2,drone:1}},
 ];
 function arch(f){ return ARCH[(parseInt(f.slice(2),10)||0)%3]; }
 
 /* AI 每個 tick 都會行動，一次最多執行 4 次建軍/補強 */
+function threatOf(f){
+  const s=state; if(!s._thr) s._thr={}; const c=s._thr[f];
+  if(c && s.tick-c.t<6) return c;
+  const o={t:s.tick,air:0,armor:0,inf:0,ship:0,aa:0};
+  for(const a of s.armies){
+    if(a.faction===f||a.units<=0) continue;
+    for(const k in a.eq){
+      const n=a.eq[k]; if(!(n>0)||isCargo(a,k)) continue; const v=n*EQ[k].cost, e=EQ[k];
+      if(e.dom==='air') o.air+=v; else if(e.dom==='sea') o.ship+=v; else if(e.cls==='h') o.armor+=v; else o.inf+=v;
+      if(k==='sam'||k==='fighter') o.aa+=v;
+    }
+  }
+  s._thr[f]=o; return o;
+}
+function counterPick(f,d,opts){
+  const th=threatOf(f); let pref;
+  if(d==='land') pref=(th.air>300&&th.air>th.aa*1.2)?['sam','mg','ifv']:(th.armor>th.inf*0.8?['atgm','mbt','mlrs']:['mg','mortar','mbt','recon']);
+  else if(d==='air') pref=th.air>500?['fighter']:(th.aa<400?['bomber']:['heli','bomber']);
+  else pref=th.ship>800?['sub','missileboat','cruiser']:['destroyer','missileboat'];
+  const o=opts.filter(k=>pref.includes(k)); return o.length?pick(o):pick(opts);
+}
+
+/* ---------- AI 戰略：建發射場/平台、衛星、生產與發射導彈 ---------- */
+function aiStrategic(f){
+  const s=state, own=s.owned[f]; if(!s.aiGoal) s.aiGoal={}; s.aiGoal[f]=0;
+  if(!own||own.length<6||s.tick<80) return;
+  if(!s.sat) s.sat={}; const R=s.res[f];
+  const silos=[], launches=[];
+  for(const i of own){ const n=s.nodes[i]; if(n.infra&&n.infra.o===f){ if(n.infra.type==='silo') silos.push(n); else if(n.infra.type==='launch') launches.push(n); } }
+  const pick=type=>{ const c=own.filter(i=>{ const n=s.nodes[i]; return !n.infra&&INFRA[type].terr.includes(n.terrain); });
+    if(!c.length) return null;
+    const safe=c.filter(i=>s.adj[i].every(j=>j>=s.L||s.nodes[j].owner===f));
+    const l=safe.length?safe:c; return l[Math.floor(Math.random()*l.length)]; };
+  const myArmies=s.armies.filter(a=>a.faction===f&&a.dom==='land').length, canSave=myArmies>=2&&own.length>=10;
+  if(!silos.length){ if(R>=INFRA.silo.cost){ const i=pick('silo'); if(i!=null) buildInfra(i,'silo',f); } else if(canSave) s.aiGoal[f]=INFRA.silo.cost; }
+  else if(!launches.length){ if(R>=INFRA.launch.cost){ const i=pick('launch'); if(i!=null) buildInfra(i,'launch',f); } else if(canSave) s.aiGoal[f]=INFRA.launch.cost; }
+  else if(silos.length<2 && R>6000 && own.length>30){ const i=pick('silo'); if(i!=null) buildInfra(i,'silo',f); }
+  const ln=launches.find(n=>n.infra.done);
+  { const aas=own.filter(i=>s.nodes[i].infra&&s.nodes[i].infra.type==='aa').length, want=Math.min(3,1+Math.floor(own.length/25));
+    if(silos.length&&aas<want){ if(R>=INFRA.aa.cost+300){ const i=pick('aa'); if(i!=null) buildInfra(i,'aa',f); } else if(canSave&&!aas) s.aiGoal[f]=Math.max(s.aiGoal[f]||0,INFRA.aa.cost+300); } }
+  if(silos.length) aiSubs(f,own,R,canSave,true);
+  aiSpace(f,ln);
+  if(ln && R>=SAT_COST+600 && (s.sats||[]).filter(x=>x.f===f).length<(R>6000?SAT_MAX:1) && Math.random()<0.5) launchSat(ln.id,f);
+  for(const n of silos){
+    if(!n.infra.done) continue;
+    if(!n.mq){
+      const r=s.res[f], hn=n.missiles&&n.missiles.nuke>0, tot=n.missiles?Object.values(n.missiles).reduce((a,b)=>a+b,0):0;
+      let k=null;
+      if(!hn && tot<SILO_CAP){ if(r>=MIS.nuke.cost+300) k='nuke'; else if(canSave && tot>=1) s.aiGoal[f]=MIS.nuke.cost+300; }
+      if(!k){ if(r>=MIS.bal.cost+800 && (hn||tot<2)) k='bal'; else if(r>=MIS.tac.cost+400 && tot<3) k='tac'; }
+      if(k) queueMissile(n.id,k,f);
+    }
+    aiFire(f,n);
+  }
+}
+function aiFire(f,silo,aid){
+  const s=state, have=silo.missiles; if(!have) return false;
+  const fm=(k,tid)=>{ fireMissile(aid!=null?-1:silo.id,k,tid,f,aid); return true; };
+  if(!s.nukeCd) s.nukeCd={};
+  const ks=['nuke','bal','tac'].filter(k=>have[k]>0&&(k!=='nuke'||!(s.nukeCd[f]>s.tick))); if(!ks.length) return false;
+  const vis=s.vis[f]; if(!vis) return false;
+  // 敵方軍隊位置與己方軍隊位置
+  const en=[], fr=[];
+  for(const a of s.armies){ if(a.units<=0||a.dom==='air'&&a.from!=null) continue; const p=armyPos(a); (a.faction===f?fr:en).push([p[0],p[1],a.val]); }
+  if(!en.length) return false;
+  const myN=[]; for(let i=0;i<s.L;i++) if(s.nodes[i].owner===f) myN.push(s.nodes[i]);
+  // 第一優先：敵方發射場 / 導彈平台（大型設施的發射信號可被偵測，不需視野）
+  const tg=[]; for(let i=0;i<s.L;i++){ const T=s.nodes[i]; if(T.infra&&T.infra.done&&T.infra.type!=='aa'&&T.owner!==f&&T.owner!=='neutral') tg.push(T); }
+  if(tg.length){
+    tg.sort((a,b)=>(b.infra.type==='silo'?1:0)-(a.infra.type==='silo'?1:0));
+    for(const k of ['tac','bal','nuke'].filter(k=>ks.includes(k))){
+      const M=MIS[k], Rm=M.R[M.R.length-1];
+      for(const T of tg){
+        if(Math.hypot(T.wx-silo.wx,T.wy-silo.wy)>M.rng) continue;
+        let fs=0; for(const e of fr){ if(Math.hypot(e[0]-T.wx,e[1]-T.wy)<=Rm) fs+=e[2]; }
+        for(const n of myN) if(Math.hypot(n.wx-T.wx,n.wy-T.wy)<=Rm){ fs+=1e4; break; }
+        if(fs>600) continue;
+        if(s.mis&&s.mis.some(m=>m.tn===T.id&&m.f===f)) continue;
+        return fm(k,T.id);
+      }
+    }
+  }
+  for(const k of ks){
+    const M=MIS[k], Rm=M.R[M.R.length-1]; let best=null,bs=0;
+    for(let i=0;i<s.nodes.length;i++){
+      const T=s.nodes[i]; if(!vis[i]) continue; if(T.kind==='land'&&T.owner===f) continue;
+      const d0=Math.hypot(T.wx-silo.wx,T.wy-silo.wy); if(d0>M.rng||d0<100) continue;
+      let sc=0, fs=0;
+      for(const e of en){ const d=Math.hypot(e[0]-T.wx,e[1]-T.wy); for(let q=0;q<M.R.length;q++) if(d<=M.R[q]){ sc+=e[2]*M.fr[q]; break; } }
+      if(sc<=0) continue;
+      for(const e of fr){ const d=Math.hypot(e[0]-T.wx,e[1]-T.wy); for(let q=0;q<M.R.length;q++) if(d<=M.R[q]){ fs+=e[2]*M.fr[q]; break; } }
+      for(const n of myN) if(Math.hypot(n.wx-T.wx,n.wy-T.wy)<=Rm){ fs+=300; break; }
+      if(T.infra&&T.owner!==f) sc+=600;
+      sc-=fs*3; if(k==='nuke') sc*=0.9;
+      if(sc>bs){ bs=sc; best=T; }
+    }
+    const need={tac:180,bal:380,nuke:900}[k];
+    if(best&&bs>=need){ if(k==='nuke') s.nukeCd[f]=s.tick+90; return fm(k,best.id); }
+  }
+  return false;
+}
 function aiTurn(f){
   const s=state, own=s.owned[f];
   if(!own||!own.length) return;
+  if((s.tick+AIS.indexOf(f)*2)%5===0) aiStrategic(f);
   const ar=arch(f), by={land:[],air:[],sea:[]};
   for(const a of s.armies) if(a.faction===f && a.dom) by[a.dom].push(a);
   const landCap=Math.min(18,3+Math.floor(own.length/3));
-  const airTpl={fighter:2,bomber:1}, seaTpl={destroyer:2,sub:1};
+  const airTpl={fighter:1,bomber:1}, seaTpl={destroyer:1,missileboat:1};
   const ports=own.filter(i=>s.lk[i].length);
   const rn=()=>own[Math.floor(Math.random()*own.length)];
+  const can=eq=>s.res[f]>=presetCost(eq)&&s.pop[f]+POP_DEBT>=presetPop(eq);
+  const pay=eq=>{ s.res[f]-=presetCost(eq); s.pop[f]-=presetPop(eq); };
   for(let g=0; g<4; g++){
-    const res=s.res[f];
-    if(res<25) break;
-    if(by.land.length<landCap && res>=presetCost(ar.tpl)){
-      s.res[f]-=presetCost(ar.tpl);
-      by.land.push(createArmy(f,rn(),ar.tpl,FAC_NAME[f]+'·新編'));
-      continue;
+    if(s.res[f]<25) break;
+    if(s.aiGoal&&s.aiGoal[f]&&by.land.length>=2) break;
+    if(by.land.length<landCap && can(ar.tpl)){
+      pay(ar.tpl); by.land.push(createArmy(f,rn(),ar.tpl,FAC_NAME[f]+'·新編')); continue;
     }
-    if(by.air.length<Math.floor(by.land.length/3)+1 && res>=presetCost(airTpl) && Math.random()<0.5){
-      s.res[f]-=presetCost(airTpl);
-      by.air.push(createArmy(f,rn(),airTpl,FAC_NAME[f]+'·航空隊'));
-      continue;
+    if(by.land.length>=3 && by.air.length<Math.floor(by.land.length/4)+2 && Math.random()<0.06 && can({transport:1,para:8})){
+      const tp={transport:1,para:8}; pay(tp); by.air.push(createArmy(f,rn(),tp,FAC_NAME[f]+'·空降隊')); continue;
     }
-    if(ports.length && by.sea.length<Math.floor(by.land.length/3) && res>=presetCost(seaTpl) && Math.random()<0.4){
-      s.res[f]-=presetCost(seaTpl);
+    const th=threatOf(f), weakAA=th.aa<400;
+    if(by.air.length<Math.floor(by.land.length/4)+(weakAA?3:1) && can(airTpl) && Math.random()<(weakAA?0.7:0.4)){
+      pay(airTpl); by.air.push(createArmy(f,rn(),airTpl,FAC_NAME[f]+'·航空隊')); continue;
+    }
+    if(ports.length && by.sea.length<Math.floor(by.land.length/4)+1 && Math.random()<(threatOf(f).ship<600?0.2:0.12) && can({transportship:1,destroyer:1})){
+      const at={transportship:1,destroyer:1}; pay(at);
       const pn=ports[Math.floor(Math.random()*ports.length)];
-      by.sea.push(createArmy(f,s.lk[pn][0],seaTpl,FAC_NAME[f]+'·艦隊'));
-      continue;
+      by.sea.push(createArmy(f,s.lk[pn][0],at,FAC_NAME[f]+'·登陸艦隊')); continue;
+    }
+    if(ports.length && by.sea.length<Math.floor(by.land.length/4) && can(seaTpl) && Math.random()<0.3){
+      pay(seaTpl);
+      const pn=ports[Math.floor(Math.random()*ports.length)];
+      by.sea.push(createArmy(f,s.lk[pn][0],seaTpl,FAC_NAME[f]+'·艦隊')); continue;
     }
     const doms=Object.keys(by).filter(d=>by[d].length);
     if(!doms.length) break;
-    const d=pick(doms), k=pick(ar[d]);
-    if(res<EQ[k].cost) break;
-    const t=by[d].reduce((a,b)=>a.val<b.val?a:b);
-    s.res[f]-=EQ[k].cost; t.eq[k]=(t.eq[k]||0)+1; recalc(t);
+    const d=pick(doms);
+    const opts=ar[d].filter(k=>EQ[k].cost<=s.res[f] && EQ[k].pop<=s.pop[f]+POP_DEBT);
+    if(!opts.length) continue;
+    const k=Math.random()<0.55?counterPick(f,d,opts):pick(opts), t=by[d].reduce((a,b)=>a.val<b.val?a:b);
+    s.res[f]-=EQ[k].cost; s.pop[f]-=EQ[k].pop; t.eq[k]=(t.eq[k]||0)+1; recalc(t);
   }
 }
 
+function aiAmphib(a,f,nm){
+  const s=state, L=s.L;
+  if(a.from!=null) return;
+  if(cargoPopOf(a)>0){
+    let tgt=null,bs=-1e9;
+    for(const lid of s.lk[a.node]){
+      const nd=s.nodes[lid]; if(nd.owner===f) continue;
+      const foe=(nm.get(lid)||[]).filter(x=>x.faction!==f&&x.dom==='land').reduce((t,x)=>t+x.val,0);
+      const sc=(nd.owner==='neutral'?4:2)+nd.income-foe/60+Math.random()*2;
+      if(sc>bs){ bs=sc; tgt=lid; }
+    }
+    if(tgt!=null){ landShip(a,tgt); return; }
+    const p=bfsPath(a.node,sid=>sid>=L && s.lk[sid].some(l=>s.nodes[l].owner!==f),16);
+    if(p&&p.length) orderMove(a,p[p.length-1]);
+    return;
+  }
+  // 空載：到有閒置陸軍的己方港口外海裝貨
+  const idle=(lid,b)=>b.units>=4 && s.adj[lid].every(j=>j>=L||s.nodes[j].owner===f);
+  if(loadShip(a,idle)>0) return;
+  const p=bfsPath(a.node,sid=>sid>=L && s.lk[sid].some(l=>s.nodes[l].owner===f && s.armies.some(b=>b.faction===f&&b.dom==='land'&&b.from==null&&b.node===l&&idle(l,b))),16);
+  if(p&&p.length) orderMove(a,p[p.length-1]);
+}
 function aiMove(f,nm){
   const s=state, L=s.L;
   const engaged=a=>(nm.get(a.node)||[]).some(x=>x.faction!==f);
   for(const a of s.armies){
     if(a.faction!==f||a.from!=null||!a.dom||a.units<=0) continue;
+    if(a.eq.nsub>0) continue;
     if(a.dom==='land'){
       if(engaged(a)||Math.random()>0.6) continue;
       const nbs=s.adj[a.node].filter(j=>s.nodes[j].owner!==f);
@@ -1268,16 +2181,51 @@ function aiMove(f,nm){
       }
     } else if(a.dom==='air'){
       const here=s.nodes[a.node];
-      if(!isSupplied(a)){
+      const strike=a.eq.fighter>0||a.eq.bomber>0||a.eq.heli>0;
+      if(!strike){
+        // 運輸機：有傘兵就空降敵/中立節點，否則返航
+        if(a.eq.para>0 && airBase(a) && a.fuel>=70 && Math.random()<0.5){
+          let best=null,bs=-1e9;
+          for(const id of airNodes(a.node)){
+            if(id>=L||s.nodes[id].owner===f) continue;
+            const arr=nm.get(id)||[], foe=arr.filter(x=>x.faction!==f).reduce((t,x)=>t+x.val,0);
+            const sc=(s.nodes[id].owner==='neutral'?6:3)+s.nodes[id].income-foe/40+Math.random()*3;
+            if(sc>bs){bs=sc;best=id;}
+          }
+          if(best!=null){ orderMove(a,best); continue; }
+        }
+        if(!airBase(a)){
+          let best=null,bd=Infinity;
+          for(const id of airNodes(a.node)){
+            if(id>=L||s.nodes[id].owner!==f) continue;
+            const d=Math.hypot(s.nodes[id].wx-here.wx,s.nodes[id].wy-here.wy);
+            if(d<bd){bd=d;best=id;}
+          }
+          orderMove(a,best!=null?best:s.capitals[f]);
+        }
+        continue;
+      }
+      if(a.eq.bomber>0 && a.fuel>=60 && airBase(a) && Math.random()<0.35){
+        // 轟炸機封鎖敵方補給樞紐
+        let best=null,bs=-1;
+        for(const id of airNodes(a.node)){
+          if(id>=L) continue; const nd=s.nodes[id];
+          if(nd.owner==='neutral'||nd.owner===f) continue;
+          const sc=(nd.terrain==='city'?3:1)+(id===s.capitals[nd.owner]?3:0)+nd.income*0.3+Math.random()*1.5;
+          if(sc>bs){bs=sc;best=id;}
+        }
+        if(best!=null){ orderMove(a,best); continue; }
+      }
+      if(a.fuel<40){
         let best=null,bd=Infinity;
         for(const id of airNodes(a.node)){
-          if(id>=L||!s.supply[f].has(id)) continue;
+          if(id>=L||s.nodes[id].owner!==f) continue;
           const d=Math.hypot(s.nodes[id].wx-here.wx,s.nodes[id].wy-here.wy);
           if(d<bd){bd=d;best=id;}
         }
         if(best==null) best=s.capitals[f];
         orderMove(a,best);
-      } else if(Math.random()<0.45){
+      } else if(a.fuel>=60 && Math.random()<0.45){
         let best=null,bs=-1;
         for(const id of airNodes(a.node)){
           const arr=nm.get(id); if(!arr) continue;
@@ -1289,6 +2237,7 @@ function aiMove(f,nm){
         if(best!=null) orderMove(a,best);
       }
     } else {
+      if(a.eq.transportship>0){ aiAmphib(a,f,nm); continue; }
       if(engaged(a)||Math.random()>0.5) continue;
       const sup=isSupplied(a);
       let best=null,bs=-1e9;
@@ -1316,12 +2265,15 @@ function checkEnd(){
   let aiAlive=0;
   for(const f of AIS){
     if((cnt[f]||0)>0 || alive[f]) aiAlive++;
-    else if(!s.dead[f]){ s.dead[f]=true; log(`${FAC_NAME[f]} 已被消滅！`,'good'); }
+    else if(!s.dead[f]){ s.dead[f]=true; log(`${FAC_NAME[f]} 已被消滅！`,'good'); slog(`${FAC_NAME[f]} 勢力滅亡`,'bad'); }
   }
   s.aiAlive=aiAlive;
   if(!(cnt.player||0) && !alive.player){
-    s.gameOver='lose'; log('你的領土與軍隊全數覆滅，遊戲結束。','bad'); showToast('失敗：領土與軍隊全數覆滅'); return;
+    if(!s.lost){ s.lost=true; slog('玩家勢力滅亡','bad'); log('你的領土與軍隊全數覆滅。你已被擊敗，但世界仍在繼續——可以觀戰（可用 8x 加速）。','bad'); showToast('你已被擊敗：可繼續觀戰 AI 的戰爭'); }
+    if(!s.fin && aiAlive===1){ const w=AIS.find(f=>(cnt[f]||0)>0||alive[f]); if(w){ s.fin=true; log(`${FAC_NAME[w]} 成為唯一倖存者。`,'warn'); showToast(`${FAC_NAME[w]} 統一了世界`); } }
+    return;
   }
+  s.lost=false;
   if(!s.won){
     if(aiAlive===0){ s.won=true; log('所有 AI 均已被消滅，勝利！遊戲可繼續。','good'); showToast('勝利：所有 AI 已被消滅！可繼續遊戲'); }
     else if((cnt.player||0)>=Math.floor(s.L*0.7)){ s.won=true; log('你已控制 70% 領土，勝利！遊戲可繼續。','good'); showToast('勝利：控制 70% 領土！可繼續遊戲'); }
@@ -1336,15 +2288,16 @@ function showToast(t){
 /* ============================================================
    存檔
    ============================================================ */
-const SAVE_KEY='wf_save_v7';
+const SAVE_KEY='wf_save_v12';
 function saveGame(){
   try{
     const s=state; if(!s||s.setup) return;
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      tick:s.tick,res:s.res,nodes:s.nodes,adj:s.adj,lk:s.lk,L:s.L,nAI:s.nAI,
-      armies:s.armies.map(a=>({id:a.id,faction:a.faction,node:a.node,from:a.from,to:a.to,prog:a.prog,path:a.path,eq:a.eq,fr:a.fr,name:a.name,front:a.front,frontIdx:a.frontIdx,mergeTo:a.mergeTo})),
+      tick:s.tick,res:s.res,pop:s.pop,nodes:s.nodes,adj:s.adj,lk:s.lk,L:s.L,nAI:s.nAI,
+      armies:s.armies.map(a=>({msl:a.msl,mq:a.mq,ammo:a.ammo,disorg:a.disorg,id:a.id,faction:a.faction,node:a.node,from:a.from,to:a.to,prog:a.prog,path:a.path,eq:a.eq,fr:a.fr,name:a.name,fuel:a.fuel,front:a.front,frontIdx:a.frontIdx,mergeTo:a.mergeTo})),
       nextArmyId:s.nextArmyId,capitals:s.capitals,gameOver:s.gameOver,presets:s.presets,
-      fronts:s.fronts,nextFront:s.nextFront,won:s.won,dead:s.dead
+      fronts:s.fronts,nextFront:s.nextFront,won:s.won,dead:s.dead,spectate:!!s.spectate,
+      seen:s.seen?Array.from(s.seen):null,memOwner:s.memOwner||null,sat:s.sat||{},mis:s.mis||[],slogs:s.slogs||[],sats:s.sats||[],sw:s.sw||[],nextSat:s.nextSat||0,nextSw:s.nextSw||0,nextMis:s.nextMis||0
     }));
   }catch(e){}
 }
@@ -1357,14 +2310,15 @@ function loadGame(){
     setupFactions(d.nAI);
     const land=buildLand(); buildCaches(land);
     const st=makeState({nodes:d.nodes,adj:d.adj,lk:d.lk,land,L:d.L});
-    Object.assign(st,{tick:d.tick,res:d.res,armies:d.armies,nextArmyId:d.nextArmyId,capitals:d.capitals,
-      gameOver:d.gameOver||null,presets:d.presets||defaultPresets(),fronts:d.fronts||[],nextFront:d.nextFront||1,
+    Object.assign(st,{tick:d.tick,res:d.res,pop:d.pop||st.pop,armies:d.armies,nextArmyId:d.nextArmyId,capitals:d.capitals,
+      gameOver:null,presets:d.presets||defaultPresets(),fronts:d.fronts||[],nextFront:d.nextFront||1,
       won:!!d.won,dead:d.dead||{}});
+    st.spectate=!!d.spectate; st.sat=d.sat||{}; st.slogs=d.slogs||[]; st.sats=d.sats||[]; st.sw=d.sw||[]; st.nextSat=d.nextSat||0; st.nextSw=d.nextSw||0; st.mis=d.mis||[]; st.nextMis=d.nextMis||0; if(d.seen){ st.seen=Uint8Array.from(d.seen); st.memOwner=d.memOwner||new Array(d.seen.length).fill('neutral'); }
     state=st;
-    for(const a of st.armies){ a.path=a.path||[]; a.fr=a.fr||{}; recalc(a); }
+    for(const a of st.armies){ a.path=a.path||[]; a.fr=a.fr||{}; if(a.fuel==null) a.fuel=100; recalc(a); }
     logLines=[];
-    computeSupply();
-    updateCameraToPlayer();
+    computeSupply(); computeVision();
+    if(st.spectate){ st.lost=true; const f0=AIS[0]; const n0=st.nodes.find(n=>n.owner===f0); if(n0){ cam.x=n0.wx; cam.y=n0.wy; cam.zoom=0.65; } } else updateCameraToPlayer();
     log('讀取存檔成功（Tick '+state.tick+'）。','good');
     return true;
   }catch(e){ return false; }
@@ -1374,8 +2328,7 @@ function loadGame(){
    渲染
    ============================================================ */
 function drawWorldBackground(s,z){
-  ctx.fillStyle='#050d14';
-  ctx.fillRect(0,0,VW,VH);
+  ctx.clearRect(0,0,VW,VH);
   const [wx0,wy0]=s2w(0,0), [wx1,wy1]=s2w(VW,VH);
   const step=200;
   ctx.strokeStyle='rgba(30,60,90,0.2)'; ctx.lineWidth=1;
@@ -1385,58 +2338,77 @@ function drawWorldBackground(s,z){
   ctx.stroke();
 
   if(landCache){
-    const k=landCache.k;
-    const cx0=clamp(wx0,0,WORLD), cy0=clamp(wy0,0,WORLD), cx1=clamp(wx1,0,WORLD), cy1=clamp(wy1,0,WORLD);
+    let LV=landCache.lv[0];
+    if(landCache.lv) for(const l of landCache.lv) if(l.k>=z*0.9) LV=l;
+    const k=LV.k;
+    const cx0=clamp(wx0,0,WORLD_W), cy0=clamp(wy0,0,WORLD_H), cx1=clamp(wx1,0,WORLD_W), cy1=clamp(wy1,0,WORLD_H);
     if(cx1>cx0 && cy1>cy0){
       const [dx,dy]=w2s(cx0,cy0);
-      ctx.drawImage(landCache.cv, cx0*k,cy0*k,(cx1-cx0)*k,(cy1-cy0)*k, dx,dy,(cx1-cx0)*z,(cy1-cy0)*z);
+      ctx.drawImage(LV.cv, cx0*k,cy0*k,(cx1-cx0)*k,(cy1-cy0)*k, dx,dy,(cx1-cx0)*z,(cy1-cy0)*z);
     }
   }
-  if(z>1.3){   // 放大後以向量海岸線補銳利度
+  if(z>0.9){   // 放大後以向量海岸線補銳利度
     ctx.strokeStyle='rgba(120,170,215,0.5)'; ctx.lineWidth=1.3;
     for(const poly of s.land){
       const b=poly.bbox;
       const [x0,y0]=w2s(b.minX,b.minY), [x1,y1]=w2s(b.maxX,b.maxY);
       if(x1<0||y1<0||x0>VW||y0>VH) continue;
-      ctx.beginPath();
-      poly.pts.forEach(([x,y],i)=>{ const [sx,sy]=w2s(x,y); if(i===0) ctx.moveTo(sx,sy); else ctx.lineTo(sx,sy); });
-      ctx.closePath(); ctx.stroke();
+      if(!poly._p2){ const pp=new Path2D(); poly.pts.forEach(([x,y],i)=>{ if(i===0) pp.moveTo(x,y); else pp.lineTo(x,y); }); pp.closePath(); poly._p2=pp; }
+      ctx.save(); ctx.translate(VW/2-cam.x*z,VH/2-cam.y*z); ctx.scale(z,z); ctx.lineWidth=1.3/z; ctx.stroke(poly._p2); ctx.restore();
     }
   }
 }
 
 function render(){
   const s=state;
+  const fog=s&&fogOn()&&s.vis&&s.vis.player&&s.seen, pv=fog?s.vis.player:null, seen=fog?s.seen:null;
   if(!s){ ctx.fillStyle='#050d14'; ctx.fillRect(0,0,VW,VH); return; }
+  if(orbitView){ renderOrbit(); return; }
   const z=cam.zoom, L=s.L;
+  ctx.save(); { const sh=shakeAmt(); if(sh>0.3) ctx.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh); }
   drawWorldBackground(s,z);
 
-  // 連線
-  ctx.lineWidth=Math.max(0.6,2*z);
+  // 連線（按樣式分桶，一次描繪）
+  const ew=Math.max(0.6,2*z), segs=new Map(), lks=[];
+  const hw=VW/2, hh=VH/2, cx0=cam.x, cy0=cam.y;
+  const addSeg=(key,ax,ay,bx,by)=>{ let l=segs.get(key); if(!l){ l=[]; segs.set(key,l); } l.push(ax,ay,bx,by); };
   for(let i=0;i<s.nodes.length;i++){
     const a=s.nodes[i];
-    const [ax,ay]=w2s(a.wx,a.wy);
+    const ax=(a.wx-cx0)*z+hw, ay=(a.wy-cy0)*z+hh;
     if(ax<-60||ax>VW+60||ay<-60||ay>VH+60) continue;
     const isSea=i>=L;
     for(const j of s.adj[i]){
       if(j<i) continue;
       const b=s.nodes[j];
-      const [bx,by]=w2s(b.wx,b.wy);
-      if(isSea){
-        ctx.strokeStyle='rgba(60,130,185,0.2)';
-      } else {
-        const same=a.owner===b.owner && a.owner!=='neutral';
-        const fed=same && s.supply[a.owner].has(i) && s.supply[a.owner].has(j);
-        ctx.strokeStyle=same?(fed?hexA(FAC_COLOR[a.owner],0.65):hexA(FAC_COLOR[a.owner],0.22)):'rgba(70,90,110,0.35)';
+      const bx=(b.wx-cx0)*z+hw, by=(b.wy-cy0)*z+hh;
+      let key;
+      if(fog && !seen[i] && !seen[j]) key='rgba(50,58,68,0.14)~0';
+      else if(isSea) key='rgba(60,130,185,0.2)~0';
+      else {
+        const oa=fog?(pv[i]?a.owner:(seen[i]?s.memOwner[i]:'neutral')):a.owner, ob=fog?(pv[j]?b.owner:(seen[j]?s.memOwner[j]:'neutral')):b.owner;
+        const same=oa===ob && oa!=='neutral';
+        const fed=same && (!fog||(pv[i]&&pv[j])) && s.supply[oa].has(i) && s.supply[oa].has(j);
+        key=(same?(fed?hexA(FAC_COLOR[oa],0.65):hexA(FAC_COLOR[oa],0.22)):'rgba(70,90,110,0.35)')+'~'+((s.bridge && s.bridge.has(i*2048+j))?1:0);
       }
-      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+      addSeg(key,ax,ay,bx,by);
     }
-    if(z>0.45 && !isSea){
-      ctx.strokeStyle='rgba(90,170,220,0.22)'; ctx.lineWidth=1; ctx.setLineDash([2,4]);
-      for(const j of s.lk[i]){ const b=s.nodes[j]; const [bx,by]=w2s(b.wx,b.wy); ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke(); }
-      ctx.setLineDash([]); ctx.lineWidth=Math.max(0.6,2*z);
-    }
+    if(z>0.45 && !isSea && (!fog||seen[i])) for(const j of s.lk[i]){ const b=s.nodes[j]; lks.push(ax,ay,(b.wx-cx0)*z+hw,(b.wy-cy0)*z+hh); }
   }
+  ctx.lineWidth=ew;
+  for(const [key,l] of segs){
+    const k=key.lastIndexOf('~');
+    ctx.strokeStyle=key.slice(0,k);
+    ctx.setLineDash(key.charCodeAt(k+1)===49?[4,7]:[]);
+    ctx.beginPath();
+    for(let q=0;q<l.length;q+=4){ ctx.moveTo(l[q],l[q+1]); ctx.lineTo(l[q+2],l[q+3]); }
+    ctx.stroke();
+  }
+  if(lks.length){
+    ctx.strokeStyle='rgba(90,170,220,0.22)'; ctx.lineWidth=1; ctx.setLineDash([2,4]); ctx.beginPath();
+    for(let q=0;q<lks.length;q+=4){ ctx.moveTo(lks[q],lks[q+1]); ctx.lineTo(lks[q+2],lks[q+3]); }
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
 
   // 選中部隊的可達節點 / 路徑
   const R=Math.max(2.4,9.5*z);
@@ -1459,12 +2431,41 @@ function render(){
     ctx.stroke(); ctx.setLineDash([]);
   }
 
+  // 潛艦隱身：只有玩家的驅逐艦(150)/直升機(170)靠近時才看得到敵方潛艦
+  const dets=[];
+  for(const a of s.armies) if(a.faction==='player' && (a.eq.destroyer>0||a.eq.heli>0)){ const [dx,dy]=armyPos(a); dets.push([dx,dy,a.eq.destroyer>0?150:170]); }
+  const subHidden=a=>{
+    if(a.faction==='player'||a.dom!=='sea'||!subOnly(a)) return false;
+    const [px,py]=armyPos(a);
+    for(const d of dets) if(Math.hypot(d[0]-px,d[1]-py)<=d[2]) return false;
+    return true;
+  };
+  if(sel && sel.faction==='player' && sel.from==null && sel.fl && sel.fl.carrier>0){
+    const [cx,cy]=w2s(s.nodes[sel.node].wx,s.nodes[sel.node].wy);
+    ctx.strokeStyle='rgba(120,230,200,0.5)'; ctx.setLineDash([5,5]); ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.arc(cx,cy,CARR_R*z,0,6.283); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const fireSet=new Set();
+  if(sel && sel.faction==='player' && sel.from==null){
+    const fk=fireRange(sel);
+    if(fk.length){
+      const mr=Math.max(...fk.map(x=>x[1]));
+      for(const [id,d] of (sel.dom==='sea'?nearAny(sel.node,mr*CELL):sel.dom==='air'?nearAir(sel.node,mr*CELL):nearLand(sel.node,mr))) fireSet.add(id);
+    }
+  }
   // 節點
   const pulse=0.5+0.5*Math.sin(performance.now()/120);
   for(const nd of s.nodes){
     const [x,y]=w2s(nd.wx,nd.wy);
     if(x<-30||x>VW+30||y<-30||y>VH+30) continue;
 
+    if(fog && !seen[nd.id]){
+      ctx.beginPath(); ctx.arc(x,y,Math.max(1.3,(nd.kind==='sea'?2:2.6)*z+0.6),0,6.283); ctx.fillStyle='rgba(72,82,94,0.85)'; ctx.fill();
+      if(nd.id===s.selNode){ ctx.beginPath(); ctx.arc(x,y,7,0,6.283); ctx.strokeStyle='#fff'; ctx.lineWidth=1.6; ctx.stroke(); }
+      if(moveSet.has(nd.id)){ ctx.beginPath(); ctx.arc(x,y,8,0,6.283); ctx.strokeStyle='rgba(110,220,150,0.7)'; ctx.setLineDash([3,3]); ctx.lineWidth=1.3; ctx.stroke(); ctx.setLineDash([]); }
+      if(nd.fight>=s.tick-1){ ctx.beginPath(); ctx.arc(x,y,9+pulse*5,0,6.283); ctx.strokeStyle=`rgba(255,150,70,${0.4+0.4*pulse})`; ctx.lineWidth=2; ctx.stroke(); }
+      continue;
+    }
     if(nd.kind==='sea'){
       const r=Math.max(1.8,4.2*z);
       ctx.beginPath(); ctx.arc(x,y,r,0,6.283);
@@ -1476,20 +2477,26 @@ function render(){
       continue;
     }
 
-    const col=FAC_COLOR[nd.owner];
-    const supplied=nd.owner!=='neutral' && s.supply[nd.owner].has(nd.id);
+    const ow=(fog&&!pv[nd.id])?s.memOwner[nd.id]:nd.owner;
+    const col=FAC_COLOR[ow];
+    const supplied=ow!=='neutral' && (!fog||pv[nd.id]) && s.supply[ow].has(nd.id);
     if(moveSet.has(nd.id)){
       ctx.beginPath(); ctx.arc(x,y,R+5,0,6.283);
       ctx.strokeStyle='rgba(110,220,150,0.85)'; ctx.lineWidth=1.8; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
     }
-    if(nd.owner!=='neutral'){
+    if(fireSet.has(nd.id)){
+      ctx.beginPath(); ctx.arc(x,y,R+3,0,6.283);
+      ctx.strokeStyle='rgba(255,170,70,0.9)'; ctx.lineWidth=1.6; ctx.setLineDash([2,3]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if(ow!=='neutral'){
       ctx.beginPath(); ctx.arc(x,y,R*1.7,0,6.283);
       ctx.fillStyle=hexA(col,supplied?0.16:0.06); ctx.fill();
     }
     ctx.beginPath(); ctx.arc(x,y,R,0,6.283);
-    ctx.fillStyle=nd.owner==='neutral'?'#0f1720':hexA(col,supplied?0.95:0.45); ctx.fill();
+    ctx.fillStyle=ow==='neutral'?'#0f1720':hexA(col,supplied?0.95:0.45); ctx.fill();
     ctx.lineWidth=nd.id===s.selNode?2.4:Math.max(0.8,1.3*z);
-    ctx.strokeStyle=nd.id===s.selNode?'#fff':(nd.owner==='neutral'?'#2b3946':col); ctx.stroke();
+    ctx.strokeStyle=nd.id===s.selNode?'#fff':(ow==='neutral'?'#2b3946':col); ctx.stroke();
+    if(nd.fort>0 && z>0.45){ ctx.fillStyle='#e3c070'; for(let q=0;q<nd.fort;q++) ctx.fillRect(x-R-5,y-R+q*4.5,3,3.4); }
     if(s.lk[nd.id].length && z>0.5){   // 港口錨點
       ctx.fillStyle='#7fd3f0'; ctx.fillRect(x+R*0.6,y-R*1.5,Math.max(2,2.5*z),Math.max(2,2.5*z));
     }
@@ -1506,32 +2513,111 @@ function render(){
   }
 
   drawFronts(z);
+  drawBlockade(z);
   // 軍隊標記（記錄螢幕座標供點擊判定）
-  const nodeArmies={};
-  for(const a of s.armies) if(a.from==null) (nodeArmies[a.node] ||= []).push(a);
-  for(const nid in nodeArmies){
-    const list=nodeArmies[nid], n=s.nodes[nid];
-    const [nx,ny]=w2s(n.wx,n.wy), cnt=list.length;
+  const nodeArmies=new Map();
+  for(const a of s.armies){
+    a._hid=subHidden(a)||(fog && a.faction!=='player' && !(a.from==null?pv[a.node]:(pv[a.from]||pv[a.to]))); if(a._hid){ a._sx=null; continue; }
+    a._ti=tokInfo(a,z);
+    if(a.from==null){ let l=nodeArmies.get(a.node); if(!l){ l=[]; nodeArmies.set(a.node,l); } l.push(a); }
+  }
+  if(cfg.merge){
+    for(const [nid,list] of nodeArmies){
+      const by=new Map(), out=[];
+      for(const a of list){ if(a.faction==='player'){ out.push(a); continue; } let g=by.get(a.faction); if(!g){ g=[]; by.set(a.faction,g); } g.push(a); }
+      for(const g of by.values()){
+        if(g.length===1){ out.push(g[0]); continue; }
+        const rep=g.reduce((x,y)=>x.val>=y.val?x:y), eq={}; let units=0,val=0;
+        for(const a of g){ for(const k in a.eq) eq[k]=(eq[k]||0)+a.eq[k]; units+=a.units; val+=a.val; if(a!==rep) a._sx=null; }
+        const ps=Object.assign({},rep,{eq,units,val,_mergedN:g.length,_rep:rep,_tk:null,_ti:null}); ps._ti=tokInfo(ps,z); out.push(ps);
+      }
+      nodeArmies.set(nid,out);
+    }
+  }
+  for(const [nid,list] of nodeArmies){
+    const n=s.nodes[nid], [nx,ny]=w2s(n.wx,n.wy);
     const rb=n.kind==='sea'?Math.max(2,4.2*z):R;
+    let mw=0,mh=0; for(const a of list){ if(a._ti.w>mw) mw=a._ti.w; if(a._ti.h>mh) mh=a._ti.h; }
+    const cols=list.length>1?2:1;
     list.forEach((a,i)=>{
-      const ang=-Math.PI/2+(i-(cnt-1)/2)*0.72;
-      const rad=rb+Math.max(7,13*z);
-      a._sx=nx+Math.cos(ang)*rad; a._sy=ny+Math.sin(ang)*rad;
+      const c=i%cols, r=(i/cols)|0;
+      a._sx=nx+(cols===1?0:(c?1:-1)*(mw/2+2)); a._sy=ny-rb-6-mh/2-r*(mh+3);
       drawArmyToken(a,a._sx,a._sy,z,a.id===s.selArmy||s.multi.has(a.id));
+      if(a._mergedN){ a._rep._sx=a._sx; a._rep._sy=a._sy; ctx.fillStyle='#ffd166'; ctx.font='bold 10px sans-serif'; ctx.textAlign='right'; ctx.fillText('×'+a._mergedN+'支',a._sx+a._ti.w/2-2,a._sy-a._ti.h/2-3); }
     });
   }
   for(const a of s.armies){
-    if(a.from==null) continue;
-    const [wx,wy]=armyPos(a), [x,y]=w2s(wx,wy);
-    a._sx=x; a._sy=y;
-    drawArmyToken(a,x,y,z,a.id===s.selArmy||s.multi.has(a.id));
+    if(a.from!=null && !a._hid){
+      const [wx,wy]=armyPos(a), [x,y]=w2s(wx,wy);
+      a._sx=x; a._sy=y;
+      drawArmyToken(a,x,y,z,a.id===s.selArmy||s.multi.has(a.id));
+    }
   }
 
+  drawInfra(z);
   renderFx(z);
+  drawFog(z);
+  drawMissiles(z);
+  drawBlasts(z);
   drawMinimap();
   drawOverlay();
+  ctx.restore();
+  drawFlash();
 }
 
+let fogCv=null, fogKey='', holeImg=null;
+function drawFog(z){
+  const s=state; if(!fogOn()||!s.vis||!s.vis.player||!s.seen) return;
+  if(!holeImg){
+    holeImg=document.createElement('canvas'); holeImg.width=holeImg.height=128;
+    const g=holeImg.getContext('2d'), gr=g.createRadialGradient(64,64,0,64,64,64);
+    gr.addColorStop(0,'rgba(0,0,0,1)'); gr.addColorStop(0.55,'rgba(0,0,0,0.92)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=gr; g.fillRect(0,0,128,128);
+  }
+  const fw=Math.max(1,Math.ceil(VW/2)), fh=Math.max(1,Math.ceil(VH/2));
+  if(!fogCv||fogCv.width!==fw||fogCv.height!==fh){ fogCv=document.createElement('canvas'); fogCv.width=fw; fogCv.height=fh; fogKey=''; }
+  const key=Math.round(cam.x)+'|'+Math.round(cam.y)+'|'+z.toFixed(3)+'|'+s._visVer+'|'+fw+'|'+fh;
+  if(key!==fogKey){
+    fogKey=key;
+    const g=fogCv.getContext('2d'); g.setTransform(0.5,0,0,0.5,0,0);
+    g.globalCompositeOperation='source-over'; g.globalAlpha=1; g.clearRect(0,0,VW,VH);
+    g.fillStyle='rgba(3,6,10,0.9)'; g.fillRect(0,0,VW,VH);
+    g.globalCompositeOperation='destination-out';
+    const pv=s.vis.player, seen=s.seen, N=s.nodes.length;
+    for(let i=0;i<N;i++){
+      if(!seen[i]) continue;
+      const nd=s.nodes[i], x=(nd.wx-cam.x)*z+VW/2, y=(nd.wy-cam.y)*z+VH/2;
+      if(x<-150||x>VW+150||y<-150||y>VH+150) continue;
+      if(pv[i]){ const r=118*z; g.globalAlpha=1; g.drawImage(holeImg,x-r,y-r,2*r,2*r); }
+      else { const r=80*z; g.globalAlpha=0.5; g.drawImage(holeImg,x-r,y-r,2*r,2*r); }
+    }
+    g.globalAlpha=1; g.globalCompositeOperation='source-over';
+  }
+  ctx.drawImage(fogCv,0,0,VW,VH);
+}
+function drawBlockade(z){
+  const s=state; if(!s) return;
+  if(s.seaBlk && s.seaBlk.size){
+    ctx.save(); ctx.strokeStyle='#5ac8ff'; ctx.lineWidth=2; ctx.setLineDash([3,4]);
+    for(const id of s.seaBlk){
+      const nd=s.nodes[id], x=(nd.wx-cam.x)*z+VW/2, y=(nd.wy-cam.y)*z+VH/2;
+      if(x<-40||x>VW+40||y<-40||y>VH+40) continue;
+      const r=14*Math.max(.7,Math.min(1.5,z)); ctx.beginPath(); ctx.arc(x,y,r,0,6.283); ctx.stroke();
+      if(z>=0.6){ ctx.fillStyle='#8fdcff'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.fillText('海封',x,y-r-3); }
+    }
+    ctx.restore();
+  }
+  if(!s.blk||!s.blk.size) return;
+  const t=performance.now()/400;
+  for(const id of s.blk){
+    const nd=s.nodes[id], [x,y]=w2s(nd.wx,nd.wy), r=(16+2*Math.sin(t))*Math.max(.7,Math.min(1.5,z));
+    ctx.save(); ctx.strokeStyle='#ff5a5a'; ctx.lineWidth=2; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.arc(x,y,r,0,6.283); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x-r*.7,y-r*.7); ctx.lineTo(x+r*.7,y+r*.7); ctx.moveTo(x+r*.7,y-r*.7); ctx.lineTo(x-r*.7,y+r*.7); ctx.stroke();
+    if(z>=0.6){ ctx.setLineDash([]); ctx.fillStyle='#ff9a9a'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('封鎖',x,y-r-4); }
+    ctx.restore();
+  }
+}
 function drawFronts(z){
   const s=state;
   for(const f of s.fronts){
@@ -1554,6 +2640,7 @@ function drawFronts(z){
 
 function drawOverlay(){
   const s=state; if(!s) return;
+  drawAimOverlay();
   if(frontMode && frontDraft.length){
     ctx.save(); ctx.lineJoin='round';
     ctx.strokeStyle='rgba(255,209,102,.9)'; ctx.lineWidth=3; ctx.setLineDash([8,5]);
@@ -1573,7 +2660,10 @@ function drawOverlay(){
     ctx.fillRect(x,y,w,h); ctx.strokeRect(x,y,w,h); ctx.restore();
   }
   let msg=null;
-  if(s.setup) msg='點擊任意陸地節點，選擇你的起始落點';
+  if(s.setup) msg=s.specMode?`放置 AI ${s.place.length+1}/${AIS.length}（${FAC_NAME[AIS[s.place.length]]||''}）：點擊陸地節點`:'點擊任意陸地節點，選擇你的起始落點';
+  if(s.setup && s.specMode){
+    s.place.forEach((id,k)=>{ const n=s.nodes[id], [x,y]=w2s(n.wx,n.wy); ctx.save(); ctx.beginPath(); ctx.arc(x,y,12,0,6.283); ctx.strokeStyle=FAC_COLOR[AIS[k]]; ctx.lineWidth=3; ctx.stroke(); ctx.fillStyle=FAC_COLOR[AIS[k]]; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText(FAC_NAME[AIS[k]],x,y-17); ctx.restore(); });
+  }
   else if(frontMode) msg='畫戰線：依序點擊陸地節點，再於右側按「確認出擊」（右鍵取消）';
   if(msg){
     ctx.save(); ctx.font='bold 14px "Microsoft JhengHei",sans-serif'; ctx.textAlign='center';
@@ -1584,47 +2674,148 @@ function drawOverlay(){
   }
 }
 
+/* ---------- 單位剪影（人像、車輛、飛機、艦船） ---------- */
+function drawSprite(k,s,col){
+  const c=ctx, D='#0a1016', LT='#dfeaf5', lw=Math.max(.6,s*.07);
+  const path=pts=>{ c.beginPath(); pts.forEach(([x,y],i)=>{ if(i) c.lineTo(x*s,y*s); else c.moveTo(x*s,y*s); }); c.closePath(); };
+  const F=(pts,fc)=>{ path(pts); c.fillStyle=fc||col; c.fill(); c.strokeStyle=D; c.lineWidth=lw; c.stroke(); };
+  const Rr=(x,y,w,h,fc)=>F([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],fc);
+  const Ci=(x,y,r,fc)=>{ c.beginPath(); c.arc(x*s,y*s,r*s,0,6.283); c.fillStyle=fc||col; c.fill(); c.strokeStyle=D; c.lineWidth=lw; c.stroke(); };
+  const Ln=(x1,y1,x2,y2,w,sc)=>{ c.beginPath(); c.moveTo(x1*s,y1*s); c.lineTo(x2*s,y2*s); c.strokeStyle=sc||D; c.lineWidth=Math.max(.8,w*s); c.lineCap='round'; c.stroke(); };
+  const wheels=(xs,y,r)=>{ for(const x of xs){ Ci(x,y,r,D); Ci(x,y,r*.4,'#6f8294'); } };
+  const track=()=>{ Rr(-.95,.22,1.9,.34,D); for(const x of [-.72,-.36,0,.36,.72]) Ci(x,.39,.11,'#6f8294'); };
+  const man=()=>{
+    Ln(-.1,.18,-.13,.66,.22,D); Ln(.1,.18,.14,.66,.22,D); Ln(-.1,.18,-.13,.66,.12,col); Ln(.1,.18,.14,.66,.12,col);
+    F([[-.26,-.44],[.26,-.44],[.22,.22],[-.22,.22]]);
+    Ci(0,-.64,.2,'#c9b79a'); c.beginPath(); c.arc(0,-.68,.23*s,Math.PI,0); c.fillStyle=col; c.fill(); c.strokeStyle=D; c.lineWidth=lw; c.stroke();
+  };
+  switch(k){
+    case 'rifle': man(); Ln(.05,-.15,.85,-.28,.1); break;
+    case 'mg': man(); Ln(.05,-.15,1.0,-.3,.16); Ln(.7,-.28,.9,.2,.06); Ln(.78,-.28,.6,.2,.06); break;
+    case 'atgm': man(); Ln(-.5,-.5,.7,-.62,.2); Ci(.75,-.63,.13,LT); break;
+    case 'sniper': man(); Ln(.0,-.15,1.15,-.3,.07); Ln(.35,-.22,.4,-.38,.07); break;
+    case 'mortar': Ln(-.8,.5,-.1,.5,.14); Ln(-.7,.48,.3,-.55,.17); Ln(-.1,.0,-.45,.5,.06); Ci(.32,-.58,.1,LT); Ci(-.9,.3,.0,D); break;
+    case 'mbt': track(); F([[-.85,.22],[.85,.22],[.7,-.05],[-.7,-.05]]); F([[-.35,-.05],[.38,-.05],[.3,-.42],[-.25,-.42]]); Rr(.3,-.34,.85,.1,col); Ci(-.05,-.2,.09,D); break;
+    case 'ifv': track(); F([[-.85,.22],[.85,.22],[.6,-.12],[-.8,-.12]]); F([[-.2,-.12],[.35,-.12],[.28,-.4],[-.15,-.4]]); Rr(.3,-.3,.6,.07,col); Rr(-.75,-.1,.28,.14,D); break;
+    case 'apc': F([[-.95,.3],[.95,.3],[.95,-.1],[.55,-.32],[-.95,-.32]]); Rr(-.2,-.28,.45,.15,D); Rr(.05,-.5,.35,.1,col); wheels([-.6,-.2,.2,.6],.34,.2); break;
+    case 'spg': track(); F([[-.85,.22],[.85,.22],[.7,-.02],[-.7,-.02]]); Rr(-.5,-.55,.95,.53,col); Ln(.35,-.38,1.25,-.85,.13); break;
+    case 'mlrs': Rr(-.95,.02,1.3,.2,D); Rr(.38,-.2,.55,.42,col); Rr(.62,-.14,.25,.14,LT); F([[-.85,.02],[.2,.02],[.3,-.12],[-.8,-.5]]); Ln(-.7,-.3,.25,-.05,.05); wheels([-.6,-.1,.65],.32,.2); break;
+    case 'sam': Rr(-.95,.02,1.3,.2,D); Rr(.38,-.2,.55,.42,col); F([[-.7,0],[.1,0],[.3,-.55],[-.5,-.6]]); Ln(-.6,-.3,.2,-.28,.08,LT); wheels([-.6,-.1,.65],.32,.2); break;
+    case 'drone': for(const sx of [-1,1]){ Ln(0,0,sx*.7,-.28,.07); c.beginPath(); c.ellipse(sx*.7*s,-.34*s,.38*s,.09*s,0,0,6.283); c.fillStyle='rgba(220,235,245,.55)'; c.fill(); } Ci(0,0,.24); Ln(-.2,.25,.2,.25,.05); break;
+    case 'engineer': track(); F([[-.8,.22],[.5,.22],[.5,-.1],[-.8,-.1]]); Rr(-.6,-.45,.55,.35,col); Rr(.55,-.25,.12,.5,D); Ln(.1,-.05,.62,-.2,.09); break;
+    case 'truck': Rr(-.95,-.35,1.2,.58,col); Rr(.3,-.2,.6,.43,col); Rr(.55,-.15,.25,.15,LT); wheels([-.6,-.1,.62],.33,.2); break;
+    case 'heli': F([[-.4,-.1],[.45,-.1],[.5,.15],[-.35,.25]]); c.beginPath(); c.ellipse(0,0,.5*s,.3*s,0,0,6.283); c.fillStyle=col; c.fill(); c.strokeStyle=D; c.lineWidth=lw; c.stroke(); Rr(.4,-.12,.7,.1,col); F([[1.0,-.1],[1.15,-.4],[1.2,-.1]]); Ln(-.95,-.48,.95,-.48,.07,LT); Ln(0,-.3,0,-.48,.07); Ln(-.4,.45,.4,.45,.06); Ln(-.2,.28,-.2,.45,.05); Ln(.2,.28,.2,.45,.05); Ci(-.2,-.05,.12,LT); break;
+    case 'para': man(); c.beginPath(); c.arc(0,-.95*s,.62*s,Math.PI,0); c.fillStyle=col; c.fill(); c.strokeStyle=D; c.lineWidth=lw; c.stroke(); Ln(-.62,-.95,-.1,-.5,.05,LT); Ln(.62,-.95,.1,-.5,.05,LT); Ln(.05,-.15,.8,-.25,.09); break;
+    case 'tanker': F([[1.25,.0],[1.0,.2],[-.9,.2],[-1.2,.0],[-.9,-.2],[1.0,-.2]]); F([[.3,.14],[-.1,1.05],[-.45,1.05],[-.35,.14]]); F([[.3,-.14],[-.1,-1.05],[-.45,-1.05],[-.35,-.14]]); F([[-.95,.1],[-1.3,.4],[-1.4,.4],[-1.2,.0]]); F([[-.95,-.1],[-1.3,-.4],[-1.4,-.4],[-1.2,0]]); Ln(-1.2,.05,-1.75,.5,.07,LT); Ci(-1.78,.52,.1,LT); Ci(-.05,.62,.16,'#e8a33a'); Ci(-.05,-.62,.16,'#e8a33a'); break;
+    case 'transport': F([[1.25,.0],[1.0,.18],[-.9,.18],[-1.2,.0],[-.9,-.18],[1.0,-.18]]); F([[.3,.12],[-.1,1.05],[-.45,1.05],[-.35,.12]]); F([[.3,-.12],[-.1,-1.05],[-.45,-1.05],[-.35,-.12]]); F([[-.95,.1],[-1.3,.4],[-1.4,.4],[-1.2,.0]]); F([[-.95,-.1],[-1.3,-.4],[-1.4,-.4],[-1.2,0]]); for(const y of [-.62,-.3,.3,.62]) Ci(.15,y,.1,LT); break;
+    case 'fighter': F([[1.2,0],[.35,.1],[-.05,.75],[-.35,.75],[-.28,.1],[-.8,.08],[-.95,.32],[-1.1,.32],[-1,0],[-1.1,-.32],[-.95,-.32],[-.8,-.08],[-.28,-.1],[-.35,-.75],[-.05,-.75],[.35,-.1]]); Ci(.55,0,.1,LT); break;
+    case 'bomber': F([[1.25,0],[.75,.1],[-.95,.1],[-1.15,.32],[-1.25,.32],[-1.15,0],[-1.25,-.32],[-1.15,-.32],[-.95,-.1],[.75,-.1]]); F([[.35,.08],[-.25,1.0],[-.55,1.0],[-.4,.08]]); F([[.35,-.08],[-.25,-1.0],[-.55,-1.0],[-.4,-.08]]); Ci(.7,0,.09,LT); break;
+    case 'destroyer': F([[-1.0,.05],[.85,.05],[1.2,-.1],[.8,.45],[-.95,.45]]); Rr(-.3,-.3,.75,.35,col); Rr(-.05,-.55,.25,.25,col); Ln(.1,-.55,.1,-.85,.06); Rr(.55,-.08,.22,.12,D); Ln(.7,-.04,1.05,-.1,.07); Rr(-.75,-.12,.25,.17,D); break;
+    case 'cruiser': F([[-1.2,.03],[1.0,.03],[1.35,-.12],[.95,.5],[-1.15,.5]]); Rr(-.6,-.3,.55,.33,col); Rr(.05,-.55,.5,.58,col); Rr(.2,-.8,.2,.25,col); Ln(.3,-.8,.3,-1.05,.06); Rr(.75,-.08,.25,.12,D); Ln(.95,-.03,1.3,-.1,.08); Rr(-1.0,-.1,.28,.14,D); Ln(-.75,-.05,-.45,-.12,.08); Rr(-.2,-.5,.15,.2,D); break;
+    case 'missileboat': F([[-.9,.1],[.8,.1],[1.15,-.05],[.7,.45],[-.85,.45]]); Rr(-.2,-.25,.55,.35,col); for(const x of [-.65,-.5,-.35]) Ln(x,.05,x+.3,-.35,.09,LT); Ln(.5,-.25,.5,-.55,.05); break;
+    case 'nsub': c.beginPath(); c.ellipse(0,.18*s,1.3*s,.34*s,0,0,6.283); c.fillStyle=col; c.fill(); c.strokeStyle=D; c.lineWidth=lw; c.stroke(); F([[-.12,-.12],[.3,-.12],[.24,-.52],[-.06,-.52]]); Ln(.08,-.52,.08,-.78,.05); Ln(.08,-.78,.28,-.78,.05); F([[-1.25,.18],[-1.5,-.08],[-1.5,.44]]); Rr(-.95,-.1,.5,.2,'#e04b3b'); Rr(-.38,-.1,.1,.2,'#ffd24a'); break;
+    case 'sub': c.beginPath(); c.ellipse(0,.18*s,1.15*s,.3*s,0,0,6.283); c.fillStyle=col; c.fill(); c.strokeStyle=D; c.lineWidth=lw; c.stroke(); F([[-.15,-.1],[.35,-.1],[.28,-.5],[-.08,-.5]]); Ln(.1,-.5,.1,-.75,.05); Ln(.1,-.75,.3,-.75,.05); F([[-1.1,.18],[-1.35,-.05],[-1.35,.4]]); break;
+    case 'recon': F([[-.95,.3],[.95,.3],[.95,-.05],[.5,-.3],[-.95,-.3]]); Rr(-.1,-.45,.4,.15,D); Ln(-.7,-.3,-.9,-.85,.05,LT); Ci(-.9,-.88,.08,LT); wheels([-.6,-.2,.2,.6],.34,.2); break;
+    case 'transportship': F([[-1.2,.05],[1.0,.05],[1.3,-.1],[.9,.5],[-1.15,.5]]); Rr(-.95,-.45,.5,.5,'#c9a24a'); Rr(-.4,-.45,.5,.5,'#8fa6b8'); Rr(.15,-.45,.5,.5,'#c9a24a'); Rr(.72,-.32,.28,.37); Ln(.86,-.32,.86,-.6,.05); break;
+    case 'carrier': F([[-1.2,.15],[1.2,.15],[.95,.58],[-1.1,.58]]); F([[-1.3,-.12],[1.3,-.12],[1.3,.15],[-1.3,.15]],'#8ea0b2'); Rr(.45,-.55,.32,.43,col); Ln(.6,-.55,.6,-.8,.05); for(const x of [-.9,-.55,-.2]) F([[x,-.14],[x+.12,-.14],[x+.06,-.3]],LT); break;
+    default: man();
+  }
+}
+
+/* 部隊面板：按編制顯示各兵種剪影與數量（最多 4 種，其餘以 +N 表示） */
+function tokInfo(a,z){
+  const key=a.val+'|'+a.units+'|'+Math.round(z*25);
+  if(a._tk===key && a._ti) return a._ti;
+  const keys=Object.keys(a.eq).filter(k=>a.eq[k]>0).sort((x,y)=>a.eq[y]*EQ[y].cost-a.eq[x]*EQ[x].cost);
+  const far=z<0.4;
+  const shown=far?1:Math.min(z<0.75?2:4,keys.length);
+  const s=Math.max(far?6:8,7.4*clamp(z,0.9,1.6));
+  const cw=s*2.9, extra=keys.length>shown?13:0;
+  const w=far?cw+6:shown*cw+6+extra, h=s*2.15+(far?10:13)+(a.dom==='air'?4:0);
+  a._tk=key; a._ti={keys,shown,s,cw,w,h,far};
+  return a._ti;
+}
+const tokCache=new Map();
 function drawArmyToken(a,x,y,z,selected){
-  const col=FAC_COLOR[a.faction];
-  const sz=Math.max(3.5,6.5*z+Math.min(6,Math.log2(a.units+1)*1.2*z));
+  if(x<-140||x>VW+140||y<-140||y>VH+140) return;
+  const t=a._ti; if(!t) return;
+  const uns=a.from==null && !isSupplied(a);
+  let key=a._tk+'|'+a.faction+'|'+(selected?1:0)+(uns?1:0)+'|'+(a.dom==='air'?Math.round((a.fuel==null?100:a.fuel)/4):'');
+  const ks=t.far?1:t.shown; for(let i=0;i<ks&&i<t.keys.length;i++) key+='|'+t.keys[i]+a.eq[t.keys[i]];
+  let c=tokCache.get(key);
+  if(!c){
+    if(tokCache.size>700) tokCache.clear();
+    const dp=Math.min(window.devicePixelRatio||1,2), W=t.w+16, H=t.h+16;
+    c=document.createElement('canvas'); c.width=Math.ceil(W*dp); c.height=Math.ceil(H*dp);
+    const real=ctx; ctx=c.getContext('2d'); ctx.setTransform(dp,0,0,dp,0,0);
+    try{ drawArmyTokenRaw(a,W/2,H/2,z,selected); }finally{ ctx=real; }
+    c._w=W; c._h=H; tokCache.set(key,c);
+  }
+  ctx.drawImage(c,x-c._w/2,y-c._h/2,c._w,c._h);
+}
+function drawArmyTokenRaw(a,x,y,z,selected){
+  if(x<-140||x>VW+140||y<-140||y>VH+140) return;
+  const t=a._ti, col=FAC_COLOR[a.faction];
+  if(x<-160||x>VW+160||y<-120||y>VH+120) return;
+  const {w,h,s,cw,keys,shown,far}=t;
   ctx.save(); ctx.translate(x,y);
-  ctx.beginPath();
-  if(a.dom==='air'){
-    ctx.moveTo(0,-sz*1.15); ctx.lineTo(sz*0.95,sz*0.8); ctx.lineTo(0,sz*0.35); ctx.lineTo(-sz*0.95,sz*0.8);
-  } else if(a.dom==='sea'){
-    ctx.moveTo(-sz*1.15,-sz*0.25); ctx.lineTo(sz*1.15,-sz*0.25); ctx.lineTo(sz*0.7,sz*0.6); ctx.lineTo(-sz*0.7,sz*0.6);
-    ctx.moveTo(-sz*0.3,-sz*0.25); ctx.lineTo(-sz*0.3,-sz*0.75); ctx.lineTo(sz*0.3,-sz*0.75); ctx.lineTo(sz*0.3,-sz*0.25);
-  } else {
-    ctx.moveTo(0,-sz); ctx.lineTo(sz*0.86,sz*0.62); ctx.lineTo(-sz*0.86,sz*0.62);
-  }
-  ctx.closePath();
-  ctx.fillStyle=col; ctx.globalAlpha=0.95; ctx.fill(); ctx.globalAlpha=1;
-  ctx.lineWidth=selected?2.2:0.9; ctx.strokeStyle=selected?'#ffffff':'#0a1016'; ctx.stroke();
+  ctx.beginPath(); ctx.roundRect(-w/2,-h/2,w,h,4);
+  ctx.fillStyle='rgba(8,14,20,0.88)'; ctx.fill();
+  ctx.lineWidth=selected?2.4:1.4; ctx.strokeStyle=selected?'#ffffff':col; ctx.stroke();
+  ctx.fillStyle=col; ctx.fillRect(-w/2+2,-h/2+1.5,w-4,2.5);
   if(a.from==null && !isSupplied(a)){
-    ctx.beginPath(); ctx.arc(0,0,sz*1.7,0,6.283);
-    ctx.strokeStyle='rgba(255,90,90,0.75)'; ctx.lineWidth=1.2; ctx.setLineDash([2,2]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle='rgba(255,90,90,0.85)'; ctx.lineWidth=1.2; ctx.setLineDash([3,2]);
+    ctx.strokeRect(-w/2-3,-h/2-3,w+6,h+6); ctx.setLineDash([]);
   }
-  if(z>0.8){
-    ctx.fillStyle='#e8f1fa'; ctx.font='bold '+Math.round(8+z*1.5)+'px sans-serif';
-    ctx.textAlign='center'; ctx.textBaseline='top';
-    ctx.fillText(a.units,0,sz*0.8);
+  const cols=far?[a.ico?keys[0]:keys[0]]:keys.slice(0,shown);
+  const fcol=hexA(col,0.95);
+  cols.forEach((k,i)=>{
+    const n=a.eq[k], cx=-w/2+3+cw*(i+.5), sc=s*(1.0+0.3*Math.min(2,Math.log10(n+1)));
+    ctx.save(); ctx.translate(cx,-h/2+5+s*1.1);
+    drawSprite(k,Math.min(sc,cw/1.9)*((k==='bomber'||k==='fighter')?0.72:1),fcol);
+    ctx.restore();
+    ctx.fillStyle='#e8f1fa'; ctx.font='bold '+Math.round(Math.max(8,s*1.25))+'px sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillText('×'+(far?a.units:n),cx,h/2-(a.dom==='air'?6:3));
+  });
+  if(keys.length>shown && !far){
+    ctx.fillStyle='#ffd166'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('+'+(keys.length-shown),w/2-8,-h/2+s*1.6);
+  }
+  if(a.dom==='air'){
+    const p=clamp((a.fuel==null?100:a.fuel)/100,0,1), bw=w-8;
+    ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(-bw/2,h/2-4,bw,3);
+    ctx.fillStyle=p>0.5?'#5fd08a':p>0.2?'#ffc46b':'#ff6b6b'; ctx.fillRect(-bw/2,h/2-4,bw*p,3);
   }
   ctx.restore();
 }
 
+let miniNodes=null, miniKey='', miniState=null;
 function drawMinimap(){
-  const W=Math.min(180,VW*0.22), H=W, pad=12;
-  const ox=VW-W-pad, oy=VH-H-pad, sc=W/WORLD;
+  const W=Math.min(240,VW*0.28), H=W*WORLD_H/WORLD_W, pad=12;
+  const ox=VW-W-pad, oy=VH-H-pad, sc=W/WORLD_W;
   ctx.save();
   ctx.globalAlpha=0.92; ctx.fillStyle='rgba(8,14,20,0.9)'; ctx.fillRect(ox,oy,W,H);
   ctx.strokeStyle='#22313f'; ctx.lineWidth=1; ctx.strokeRect(ox+0.5,oy+0.5,W-1,H-1);
   if(miniCache) ctx.drawImage(miniCache,ox,oy,W,H);
-  const L=state.L;
-  for(let i=0;i<L;i++){
-    const nd=state.nodes[i];
-    ctx.fillStyle=FAC_COLOR[nd.owner];
-    ctx.globalAlpha=nd.owner==='neutral'?0.35:0.9;
-    ctx.fillRect(ox+nd.wx*sc-1,oy+nd.wy*sc-1,2,2);
+  {
+    const pw=Math.max(1,Math.round(W)), ph=Math.max(1,Math.round(H));
+    if(!miniNodes || miniNodes.width!==pw || miniNodes.height!==ph){ miniNodes=document.createElement('canvas'); miniNodes.width=pw; miniNodes.height=ph; miniKey=''; }
+    const mfog=fogOn()&&state.seen&&state.vis&&state.vis.player;
+    const key=state.tick+'|'+state.nodes.length+'|'+pw+'|'+(mfog?state._visVer:'x');
+    if(miniKey!==key || miniState!==state){
+      miniKey=key; miniState=state;
+      const g=miniNodes.getContext('2d'); g.clearRect(0,0,pw,ph);
+      const L=state.L, k=pw/WORLD_W;
+      for(let i=0;i<L;i++){
+        const nd=state.nodes[i];
+        if(mfog && !state.seen[i]) continue;
+        const mo=mfog?(state.vis.player[i]?nd.owner:state.memOwner[i]):nd.owner;
+        g.fillStyle=FAC_COLOR[mo]; g.globalAlpha=mo==='neutral'?0.35:0.9;
+        g.fillRect(nd.wx*k-1,nd.wy*k-1,2,2);
+      }
+    }
+    ctx.drawImage(miniNodes,ox,oy,W,H);
   }
   ctx.globalAlpha=1;
   const [vx0,vy0]=s2w(0,0), [vx1,vy1]=s2w(VW,VH);
@@ -1662,6 +2853,7 @@ window.addEventListener('mouseup',()=>{
 });
 cv.addEventListener('contextmenu',e=>{
   e.preventDefault();
+  if(aim){ aim=null; uiDirty=true; return; }
   if(state){ state.selArmy=null; state.selNode=null; state.multi.clear(); if(frontMode){ frontMode=false; frontDraft=[]; } rebuildSidebar(); }
 });
 cv.addEventListener('wheel',e=>{
@@ -1758,11 +2950,14 @@ function pickAll(dom){
 
 function handleClick(sx,sy,shift){
   const s=state; if(!s) return;
-  let hitArmy=null, bd=15;
+  if(orbitView){ orbitClick(sx,sy); return; }
+  if(aim){ if(!confirmOpen) aimClick(sx,sy); return; }
+  let hitArmy=null, bd=1e9;
   if(!s.setup) for(const a of s.armies){
-    if(a._sx==null) continue;
-    const d=Math.hypot(a._sx-sx,a._sy-sy);
-    if(d<bd){bd=d;hitArmy=a;}
+    if(a._sx==null||!a._ti) continue;
+    if(a._hid) continue;
+    const dx=Math.abs(a._sx-sx), dy=Math.abs(a._sy-sy);
+    if(dx<=a._ti.w/2+3 && dy<=a._ti.h/2+3 && dx+dy<bd){ bd=dx+dy; hitArmy=a; }
   }
   let hitNode=null, nd2=Infinity;
   const NR=s.setup?26:Math.max(10,18*cam.zoom);
@@ -1773,6 +2968,7 @@ function handleClick(sx,sy,shift){
     if(d<NR && d<nd2){nd2=d;hitNode=nd;}
   }
   if(s.setup){
+    if(s.specMode){ if(hitNode) placeAI(hitNode.id); else log('請點擊一個陸地節點。','warn'); return; }
     if(hitNode) pickStart(hitNode.id); else log('請點擊一個陸地節點。','warn');
     return;
   }
@@ -1805,8 +3001,12 @@ function handleClick(sx,sy,shift){
 }
 
 function mergeInto(a,b){
+  const bam=b.ammo||0;
+  if(a.dom==='air'){ const ua=a.units, ub=b.units; a.fuel=((a.fuel==null?100:a.fuel)*ua+(b.fuel==null?100:b.fuel)*ub)/Math.max(1,ua+ub); }
   for(const k in b.eq) a.eq[k]=(a.eq[k]||0)+b.eq[k];
+  if(b.msl){ a.msl=a.msl||{tac:0,bal:0,nuke:0}; for(const k in b.msl) a.msl[k]=(a.msl[k]||0)+b.msl[k]; b.msl=null; b.mq=null; }
   b.eq={}; b.fr={}; recalc(b); recalc(a);
+  if(a.dom==='land') a.ammo=Math.min(a.ammoMax,(a.ammo||0)+bam);
 }
 function mergeArmies(a,b){
   if(a.faction!=='player'||b.faction!=='player'||a.dom!==b.dom) return;
@@ -1869,8 +3069,9 @@ function armSell(key,fn){
 }
 function sellList(list,label){
   let t=0;
-  for(const a of list){ t+=Math.floor(a.val*0.5); a.eq={}; a.fr={}; recalc(a); }
-  state.res.player+=t; purge();
+  let pp=0;
+  for(const a of list){ t+=Math.floor(a.val*0.5); pp+=Math.floor(armyPop(a)*0.5); a.eq={}; a.fr={}; recalc(a); }
+  state.res.player+=t; state.pop.player=Math.min(state.popCap.player,state.pop.player+pp); purge();
   log(`出售${label}（${list.length} 支部隊），回收 ${t} 資源。`,'good');
   rebuildSidebar();
 }
@@ -1891,7 +3092,7 @@ function halve(a){
   }
   if(!m){ const k=Object.keys(a.eq)[0]; half[k]=1; a.eq[k]-=1; if(a.eq[k]<=0) delete a.eq[k]; }
   recalc(a);
-  return createArmy(a.faction,a.node,half,'新編分隊');
+  const na=createArmy(a.faction,a.node,half,'新編分隊'); na.fuel=a.fuel; na.ammo=Math.min(na.ammoMax,a.ammo==null?na.ammoMax:a.ammo); return na;
 }
 function deployFront(){
   const s=state, pts=frontDraft.slice();
@@ -1983,6 +3184,15 @@ function doAct(act){
     case 'selclear': s.multi.clear(); s.selArmy=null; break;
     case 'mergesel': mergeSelected(); return;
     case 'sellsel': armSell('sel',sellSelected); return;
+    case 'smtac': case 'smbal': case 'smnuke': queueSubMissile(id,k.slice(2)); break;
+    case 'satac': case 'sabal': case 'sanuke': startAim(null,k.slice(2),id); break;
+    case 'baa': buildInfra(id,'aa'); break;
+    case 'swl': launchSW(id,'player'); break;
+    case 'blaunch': buildInfra(id,'launch'); break;
+    case 'bsilo': buildInfra(id,'silo'); break;
+    case 'satl': launchSat(id); break;
+    case 'mqtac': case 'mqbal': case 'mqnuke': queueMissile(id,k.slice(2)); break;
+    case 'aimtac': case 'aimbal': case 'aimnuke': startAim(id,k.slice(3)); break;
     case 'nodesel':
       s.multi=new Set(s.armies.filter(a=>a.faction==='player'&&a.from==null&&a.node===id).map(a=>a.id));
       s.selNode=null; break;
@@ -2021,7 +3231,9 @@ function deployPreset(nodeId,presetId){
   const cost=presetCost(parts.land)+presetCost(parts.air)+presetCost(parts.sea);
   if(cost===0) return;
   if(s.res.player<cost){ log('資源不足，無法部署。','warn'); return; }
-  s.res.player-=cost;
+  const pc=presetPop(parts.land)+presetPop(parts.air)+presetPop(parts.sea);
+  if(s.pop.player+POP_DEBT<pc){ log(`人口不足（需 ${pc}，最多可赤字 ${POP_DEBT}）。`,'warn'); return; }
+  s.res.player-=cost; s.pop.player-=pc;
   let first=null;
   if(Object.keys(parts.land).length){ const a=createArmy('player',nodeId,parts.land,p.name+'·陸'); first=first||a; }
   if(Object.keys(parts.air).length){ const a=createArmy('player',nodeId,parts.air,p.name+'·空'); first=first||a; }
@@ -2084,6 +3296,9 @@ function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<'
 function rebuildSidebar(){
   const s=state; if(!s) return;
   uiDirty=false;
+  for(const id of ['frontPanel','presetList','shop']){ const el=$(id).closest('.sec'); const hide=!!s.spectate; if(el && el.style.display!==(hide?'none':'')) el.style.display=hide?'none':''; }
+  { const tt=$('armyList').closest('.sec').querySelector('.sec-title'); const want=s.spectate?'AI 戰況（點擊跳轉）':'我的軍隊'; if(tt.textContent!==want) tt.textContent=want; }
+  $('armyList').style.maxHeight=s.spectate?'none':'220px';
 
   setHTML($('presetList'), s.presets.map(p=>{
     const cost=presetCost(p.eq);
@@ -2096,7 +3311,21 @@ function rebuildSidebar(){
   }).join('')+`<button class="mini pri" onclick="addPreset()" style="width:100%;margin-top:5px">新建預設編制</button>`);
 
   const mine=s.armies.filter(a=>a.faction==='player');
-  setHTML($('armyTools'), toolbarHTML());
+  setHTML($('armyTools'), s.spectate?'<div style="font-size:11px;color:#7d93a8;margin-bottom:5px">觀戰模式：全圖可見。點擊下方 AI 可跳轉到它的首都；點擊部隊/節點可查看詳情。</div>':toolbarHTML());
+  if(s.spectate){
+    const cnt={}, av={}, val={};
+    for(let i=0;i<s.L;i++){ const o=s.nodes[i].owner; if(o!=='neutral') cnt[o]=(cnt[o]||0)+1; }
+    for(const a of s.armies){ av[a.faction]=(av[a.faction]||0)+1; val[a.faction]=(val[a.faction]||0)+a.val; }
+    const dom={};
+    for(const a of s.armies){ const d=(dom[a.faction] ||= {land:0,air:0,sea:0}); if(a.dom) d[a.dom]+=a.units; }
+    const rows=AIS.slice().sort((x,y)=>(cnt[y]||0)-(cnt[x]||0)).map((f,rk)=>{
+      const n=cnt[f]||0, pct=Math.round(n/s.L*1000)/10, d=dom[f]||{land:0,air:0,sea:0};
+      return `<div class="army-item" data-center="${f}" style="flex-wrap:wrap;opacity:${s.dead[f]?0.4:1}"><span class="fac" style="background:${FAC_COLOR[f]}"></span><span class="nm">#${rk+1} ${FAC_NAME[f]}${s.dead[f]?'（滅亡）':''}</span><span class="sz">領土 ${n}（${pct}%）</span>
+        <div class="bar" style="width:100%;margin:3px 0"><i style="width:${Math.min(100,pct*1.4)}%;background:${FAC_COLOR[f]}"></i></div>
+        <div style="font-size:10px;color:#7d93a8;width:100%">陸${d.land} 空${d.air} 海${d.sea} · 軍${av[f]||0}支 · 資源${Math.round(s.res[f]||0)} · 人口${Math.round(s.pop[f]||0)}</div></div>`;
+    }).join('');
+    setHTML($('armyList'),rows);
+  } else
   setHTML($('armyList'), mine.length
     ? mine.map(a=>{
         const loc=a.from==null?s.nodes[a.node].name:'移動中';
@@ -2105,7 +3334,7 @@ function rebuildSidebar(){
           <span class="fac" style="background:${FAC_COLOR[a.faction]}"></span>
           <span class="tag ${a.dom||'land'}">${DOM_NAME[a.dom||'land']}</span>
           <span class="nm">${escapeHtml(a.name)}</span>
-          <span class="sz">${a.units}件 · ${loc}${bad}</span>
+          <span class="sz">${a.units}件 · ${loc}${bad}${a.dom==='air'?' ⛽'+Math.round(a.fuel==null?100:a.fuel):''}</span>
         </div>`;
       }).join('')
     : '<div style="color:#5a6b7b;font-size:11px">尚無部隊，請先佔領節點以獲得收入。</div>');
@@ -2132,14 +3361,22 @@ function rebuildSidebar(){
     html=`<div class="row"><b>${escapeHtml(sel.name)} <span class="tag ${sel.dom||'land'}">${DOM_NAME[sel.dom||'land']}</span></b>${isP?`<button class="mini" data-rename="${sel.id}">改名</button>`:''}</div>
       <div class="row" style="font-size:11px;color:#7d93a8"><span>位置：${loc}</span>${sup}</div>
       <div class="row" style="font-size:11px;color:#7d93a8"><span>${FAC_NAME[sel.faction]}</span><span>價值 ${sel.val}</span><span>單位 ${sel.units}</span></div>
-      <div class="bar" title="軟目標/裝甲/空中/艦船">${bar(sel.comp.s,'#a8d98a')}${bar(sel.comp.h,'#d9b46a')}${bar(sel.comp.a,'#a9b6ff')}${bar(sel.comp.n,'#7fd3f0')}</div>
+      <div class="row" style="font-size:11px;color:#7d93a8"><span>行軍速度 ${sel.spd}</span><span>瓶頸：${sel.spdBy}</span></div>
+      ${(sel.dom==='land'&&sel.ammoMax>0)?`<div class="row" style="font-size:11px;color:#7d93a8"><span>彈藥 ${Math.round(sel.ammo)}/${sel.ammoMax}</span><span>${sel.fl.truck>0?'卡車×'+sel.fl.truck+'（補給+擴容）':'無卡車'}</span></div><div class="bar"><i style="width:${Math.round(sel.ammo/sel.ammoMax*100)}%;background:${sel.ammo/sel.ammoMax>0.3?'#e8a33a':'#ff6b6b'}"></i></div>`:''}
+      ${(sel.dom==='land'&&sel.fl.eng>0)?`<div class="row" style="font-size:11px;color:#7d93a8"><span>工程車×${sel.fl.eng}</span><span>停在己方補給節點自動築防；參戰時拆除敵方工事</span></div>`:''}
+      ${fireRange(sel).length?`<div class="row" style="font-size:11px;color:#ffb36b"><span>火力射程</span><span>${fireRange(sel).map(([k,r])=>EQ[k].name+r+'格').join('、')}（橙圈節點）</span></div>`:''}
+      ${sel.dom==='air'?fuelBar(sel):''}${(sel.dom==='air'&&sel.eq.tanker>0)?`<div class="row" style="font-size:11px;color:#7d93a8"><span>加油機覆蓋 ${Math.round((sel.tk||0)*100)}%</span><span>燃料消耗 -${Math.round(TANK_SAVE*(sel.tk||0)*100)}%</span></div>`:''}<div class="bar" title="軟目標/裝甲/空中/艦船">${bar(sel.comp.s,'#a8d98a')}${bar(sel.comp.h,'#d9b46a')}${bar(sel.comp.a,'#a9b6ff')}${bar(sel.comp.n,'#7fd3f0')}</div>
       <div style="margin-top:4px;border-top:1px solid #16202b;padding-top:5px">${eqRows}</div>
+      ${(isP&&sel.dom==='sea'&&sel.eq.transportship>0)?`<div class="row" style="font-size:11px;color:#7d93a8;margin-top:5px"><span>載運 ${cargoPopOf(sel)}/${sel.eq.transportship*SHIP_CAP} 人口</span><span>${sel.from!=null?'航行中':'停在港口外海可裝載'}</span></div><div class="row" style="margin-top:3px;flex-wrap:wrap"><button class="mini" onclick="uiLoad(${sel.id})">裝載港口陸軍</button>${sel.from==null&&cargoPopOf(sel)>0?s.lk[sel.node].map(l=>{ const P=landPenalty(sel,l); return `<button class="mini ${P.pen>0?'danger':''}" onclick="uiLand(${sel.id},${l})" title="${P.free?'己方港口':'海上掩護'+(P.navy?'✓':'✗')+' 空中掩護'+(P.air?'✓':'✗')}">登陸${s.nodes[l].name}${P.free?'':'（損失約'+Math.round(P.pen*100)+'%）'}</button>`; }).join(''):''}</div>`:''}
+      ${(isP&&sel.dom==='air'&&sel.eq.transport>0)?`<div class="row" style="font-size:11px;color:#7d93a8;margin-top:5px"><span>傘兵載荷 ${sel.eq.para||0}/${sel.eq.transport*PARA_CAP}</span><span>飛至敵/中立節點自動空降</span></div><div class="row" style="margin-top:3px"><button class="mini" onclick="uiLoadPara(${sel.id})">裝載本地傘兵</button><button class="mini" onclick="uiDrop(${sel.id})">就地空降</button></div>`:''}
+      ${(isP&&sel.dom==='sea'&&sel.eq.nsub>0)?subPanel(sel):''}
       ${isP?`<div class="row" style="margin-top:7px"><button class="mini" data-splitall="${sel.id}">拆出一半</button>${sel.from!=null?`<button class="mini" data-stop="${sel.id}">到站後停止</button>`:''}</div>`:''}`;
   } else if(selN){
     const isSea=selN.kind==='sea';
-    const ownerTag=isSea?'<span class="tag sea">海域</span>':`<span class="tag" style="background:${hexA(FAC_COLOR[selN.owner],0.22)};color:${FAC_COLOR[selN.owner]}">${FAC_NAME[selN.owner]}</span>`;
-    const terr={city:'城市',mountain:'山地',coast:'海岸',plain:'平原',sea:'海域'}[selN.terrain];
-    const here=s.armies.filter(a=>a.from==null && a.node===selN.id);
+    const unk=fogOn()&&s.seen&&!s.seen[selN.id];
+    const ownerTag=unk?'<span class="tag">未探索</span>':isSea?'<span class="tag sea">海域</span>':`<span class="tag" style="background:${hexA(FAC_COLOR[selN.owner],0.22)};color:${FAC_COLOR[selN.owner]}">${FAC_NAME[selN.owner]}</span>`;
+    const terr=unk?'未知':{city:'城市',mountain:'山地',coast:'海岸',plain:'平原',sea:'海域'}[selN.terrain];
+    const here=s.armies.filter(a=>a.from==null && a.node===selN.id && armyVisible(a));
     const list=here.length?here.map(a=>`<div class="row" style="font-size:11px"><span style="color:${FAC_COLOR[a.faction]}">▲</span><span class="tag ${a.dom||'land'}">${DOM_NAME[a.dom||'land']}</span><span style="flex:1">${escapeHtml(a.name)}</span><span style="color:#7d93a8">${a.units}件</span></div>`).join(''):'<div style="color:#5a6b7b;font-size:11px">無駐軍</div>';
     const port=!isSea && s.lk[selN.id].length;
     let deploy='';
@@ -2150,14 +3387,14 @@ function rebuildSidebar(){
         deploy+=`<div class="row"><span style="font-size:11px">${escapeHtml(p.name)}</span><button class="mini pri" onclick="deployPreset(${selN.id},${p.id})">${c} 資源</button></div>`;
       }
       deploy+=`</div><div class="row" style="margin-top:7px;flex-wrap:wrap">
-        <button class="mini" data-newarmy="${selN.id}:land">新建陸軍(40)</button>
-        <button class="mini" data-newarmy="${selN.id}:air">空軍聯隊(100)</button>
-        ${port?`<button class="mini" data-newarmy="${selN.id}:sea">艦隊(120)</button>`:''}</div>`;
+        <button class="mini" data-newarmy="${selN.id}:land">新建陸軍(${presetCost({rifle:3,mg:1,truck:1})})</button>
+        <button class="mini" data-newarmy="${selN.id}:air">空軍聯隊(${presetCost({fighter:1})})</button>
+        ${port?`<button class="mini" data-newarmy="${selN.id}:sea">艦隊(${presetCost({destroyer:1})})</button>`:''}</div>`;
     }
     html=`<div class="row"><b>${selN.name}</b>${ownerTag}</div>
       <div class="row" style="font-size:11px;color:#7d93a8"><span>地形：${terr}${port?' · 港口⚓':''}</span>${isSea?'':`<span>收入：${selN.income}/tick</span>`}</div>
-      ${isSea?'':`<div class="row" style="font-size:11px;color:#7d93a8"><span>防禦加成：${(selN.defBonus*100).toFixed(0)}%</span></div>`}
-      <div style="margin-top:6px;border-top:1px solid #16202b;padding-top:5px">${list}</div>${nodeTools(selN)}${deploy}`;
+      ${isSea?'':`<div class="row" style="font-size:11px;color:#7d93a8"><span>防禦 ${((selN.defBonus+(selN.fort||0)*FORT_K)*100).toFixed(0)}%${selN.fort>0?' · 工事Lv'+selN.fort:''}</span><span>人口 +${selN.popGrowth}/回合 · 上限 ${selN.popCap}</span></div>`}
+      <div style="margin-top:6px;border-top:1px solid #16202b;padding-top:5px">${list}</div>${radInfo(selN)}${nodeTools(selN)}${deploy}${infraPanel(selN)}`;
   } else html='<div style="color:#5a6b7b;font-size:11px">點擊地圖上的軍隊標記或節點。</div>';
   setHTML($('selPanel'),html);
   setHTML($('frontPanel'),frontPanelHTML());
@@ -2171,7 +3408,7 @@ function buildShopOnce(){
   for(const cat of CATS){
     html+=`<div class="shop-cat" style="color:${CAT_COLOR[cat]}">▌${cat}</div>`;
     for(const k of EQ_KEYS) if(EQ[k].cat===cat){
-      html+=`<button class="shop-btn" data-eq="${k}"><span class="n">${EQ[k].name}</span><span class="c">${EQ[k].cost}</span></button>`;
+      html+=`<button class="shop-btn" data-eq="${k}"><span class="n">${EQ[k].name}</span><span class="c">${EQ[k].cost}·${EQ[k].pop}人</span></button>`;
     }
   }
   shop.innerHTML=html;
@@ -2187,7 +3424,7 @@ function updateShopState(){
   const base=a && a.faction==='player' && a.from==null;
   for(const btn of $('shop').querySelectorAll('button[data-eq]')){
     const e=EQ[btn.dataset.eq];
-    const can=base && s.res.player>=e.cost && (!a.dom||a.dom===e.dom);
+    const can=base && s.res.player>=e.cost && s.pop.player>=e.pop && (!a.dom||a.dom===e.dom||(btn.dataset.eq==='para'&&a.dom==='air'&&a.eq.transport>0&&(a.eq.para||0)<a.eq.transport*PARA_CAP));
     btn.classList.toggle('dis',!can);
   }
 }
@@ -2205,21 +3442,25 @@ $('sidebar').addEventListener('click',e=>{
   if((m=t.closest('[data-act]'))){ doAct(m.dataset.act); return; }
   if((m=t.closest('[data-fadv]'))){ const f=state.fronts.find(x=>x.id===+m.dataset.fadv); if(f){ f.adv=!f.adv; rebuildSidebar(); } return; }
   if((m=t.closest('[data-fdel]'))){ const id=+m.dataset.fdel; for(const a of state.armies) if(a.front===id) a.front=null; state.fronts=state.fronts.filter(x=>x.id!==id); rebuildSidebar(); return; }
+  if((m=t.closest('[data-center]'))){ const f=m.dataset.center, c=state.capitals[f]; let n=c!=null?state.nodes[c]:null; if(!n||state.nodes[c].owner!==f) n=state.nodes.find((q,i)=>i<state.L&&q.owner===f)||n; if(n){ cam.x=n.wx; cam.y=n.wy; } return; }
   if((m=t.closest('[data-army]'))){ selectArmy(+m.dataset.army,e.shiftKey); return; }
 });
 
 function updateTopbar(){
   const s=state; if(!s) return;
+  updateSpecPanel();
+  for(const id of ['uiRes','uiNodes','uiPop','uiForce']){ const el=$(id), pe=id==='uiForce'?el:el.parentElement; const h=s.spectate?'none':''; if(pe.style.display!==h) pe.style.display=h; }
   $('uiRes').textContent=Math.floor(s.res.player);
   $('uiTick').textContent=s.tick;
   let mine=0; for(let i=0;i<s.L;i++) if(s.nodes[i].owner==='player') mine++;
   $('uiNodes').textContent=mine+'/'+s.L;
+  $('uiPop').textContent=s.setup?'-':Math.floor(s.pop.player)+'/'+Math.floor(s.popCap.player||0);
   const c={land:0,air:0,sea:0};
   for(const a of s.armies) if(a.faction==='player' && a.dom) c[a.dom]+=a.units;
-  $('uiForce').innerHTML=`<span class="tag land">陸 ${c.land}</span> <span class="tag air">空 ${c.air}</span> <span class="tag sea">海 ${c.sea}</span>`;
+  setHTML($('uiForce'),`<span class="tag land">陸 ${c.land}</span> <span class="tag air">空 ${c.air}</span> <span class="tag sea">海 ${c.sea}</span>`);
   $('uiAI').textContent=s.setup?'':`AI ${s.aiAlive}/${AIS.length}`;
-  $('uiStatus').textContent=s.setup?'請選擇起始落點':s.gameOver?'失敗':(paused?'已暫停':(s.won?'已勝利·可繼續':''));
-  $('uiStatus').style.color=s.gameOver==='lose'?'#ff6b6b':s.won?'#5fd08a':'#8fa3b8';
+  $('uiStatus').textContent=s.setup?(s.specMode?'放置 AI 起始點':'請選擇起始落點'):s.spectate?(paused?'觀戰模式·已暫停':'觀戰模式·全圖可見'):s.lost?(paused?'已暫停（觀戰）':'已被擊敗·觀戰中'):(paused?'已暫停':(s.won?'已勝利·可繼續':''));
+  $('uiStatus').style.color=s.lost?'#ff6b6b':s.won?'#5fd08a':'#8fa3b8';
 }
 
 /* ============================================================
@@ -2237,10 +3478,14 @@ function buyEq(k){
   const a=s.selArmy?s.armies.find(x=>x.id===s.selArmy):null;
   if(!a||a.faction!=='player'){ log('只能對己方部隊補給。','warn'); return; }
   if(a.from!=null){ log('行軍中無法補給裝備。','warn'); return; }
-  if(a.dom && a.dom!==EQ[k].dom){ log('同一部隊只能編入同一領域的裝備。','warn'); return; }
+  const paraOK = k==='para' && a.dom==='air' && a.eq.transport>0;
+  if(paraOK && (a.eq.para||0)>=a.eq.transport*PARA_CAP){ log('運輸機已滿載（每架載 '+PARA_CAP+' 名傘兵）。','warn'); return; }
+  if(k==='para' && a.dom==='air' && !paraOK){ log('需先有運輸機才能編入傘兵。','warn'); return; }
+  if(a.dom && a.dom!==EQ[k].dom && !paraOK){ log('同一部隊只能編入同一領域的裝備。','warn'); return; }
   const cost=EQ[k].cost;
   if(s.res.player<cost){ log('資源不足。','warn'); return; }
-  s.res.player-=cost;
+  if(s.pop.player+POP_DEBT<EQ[k].pop){ log('人口不足（赤字已達上限）。','warn'); return; }
+  s.res.player-=cost; s.pop.player-=EQ[k].pop;
   a.eq[k]=(a.eq[k]||0)+1;
   recalc(a);
   rebuildSidebar();
@@ -2251,6 +3496,7 @@ function sellOne(id,k){
   a.eq[k]--; if(a.eq[k]<=0) delete a.eq[k];
   recalc(a);
   state.res.player+=Math.floor(EQ[k].cost*0.5);
+  state.pop.player=Math.min(state.popCap.player,state.pop.player+Math.floor(EQ[k].pop*0.5));
   if(a.units<=0) state.armies=state.armies.filter(x=>x.id!==id);
   rebuildSidebar();
 }
@@ -2258,11 +3504,12 @@ function splitK(id,k,mode){
   const s=state;
   const a=s.armies.find(x=>x.id===id);
   if(!a||a.faction!=='player'||!a.eq[k]||a.from!=null) return;
+  if(isCargo(a,k)){ log('貨物不能單獨拆出，請用「登陸／空降」卸載。','warn'); return; }
   const take=mode===1?1:Math.max(1,Math.floor(a.eq[k]/2));
   if(mode!==1 && a.eq[k]<2){ log('數量不足以對半拆分。','warn'); return; }
   a.eq[k]-=take; if(a.eq[k]<=0) delete a.eq[k];
   recalc(a);
-  const na=createArmy('player',a.node,{[k]:take},'新編分隊');
+  const na=createArmy('player',a.node,{[k]:take},'新編分隊'); na.fuel=a.fuel; na.ammo=Math.min(na.ammoMax,a.ammo==null?na.ammoMax:a.ammo);
   if(a.units<=0) s.armies=s.armies.filter(x=>x.id!==id);
   s.selArmy=na.id;
   log(`從「${a.name}」拆出「${na.name}」。`);
@@ -2275,12 +3522,13 @@ function splitAll(id){
   if(a.units<=1){ log('部隊太小，無需拆分。','warn'); return; }
   const half={}; let moved=0;
   for(const k in a.eq){
+    if(isCargo(a,k)) continue;
     const take=Math.floor(a.eq[k]/2);
     if(take>0){ half[k]=take; a.eq[k]-=take; moved+=take; if(a.eq[k]<=0) delete a.eq[k]; }
   }
   if(!moved){ log('無法拆分。','warn'); return; }
   recalc(a);
-  const na=createArmy('player',a.node,half,'新編分隊');
+  const na=createArmy('player',a.node,half,'新編分隊'); na.fuel=a.fuel; na.ammo=Math.min(na.ammoMax,a.ammo==null?na.ammoMax:a.ammo);
   s.selArmy=na.id;
   log(`「${a.name}」拆出一半兵力成「${na.name}」。`);
   rebuildSidebar();
@@ -2288,12 +3536,14 @@ function splitAll(id){
 function newArmyHere(nodeId,kind){
   const s=state, nd=s.nodes[nodeId];
   if(nd.owner!=='player'||nd.kind!=='land') return;
-  const tpl={land:[40,{rifle:3,mg:1},'新編連隊'],air:[100,{fighter:2},'新編航空隊'],sea:[120,{destroyer:2},'新編艦隊']}[kind];
-  if(!tpl) return;
+  const T={land:[{rifle:3,mg:1,truck:1},'新編連隊'],air:[{fighter:1},'新編航空隊'],sea:[{destroyer:1},'新編艦隊']}[kind];
+  if(!T) return;
+  const tpl=[presetCost(T[0]),T[0],T[1]];
   let at=nodeId;
   if(kind==='sea'){ if(!s.lk[nodeId].length){ log('此節點沒有港口。','warn'); return; } at=s.lk[nodeId][0]; }
   if(s.res.player<tpl[0]){ log(`資源不足（需 ${tpl[0]}）。`,'warn'); return; }
-  s.res.player-=tpl[0];
+  if(s.pop.player+POP_DEBT<presetPop(tpl[1])){ log('人口不足（赤字已達上限）。','warn'); return; }
+  s.res.player-=tpl[0]; s.pop.player-=presetPop(tpl[1]);
   const na=createArmy('player',at,tpl[1],tpl[2]);
   s.selArmy=na.id;
   log(`在 ${nd.name} 組建「${na.name}」。`,'good');
@@ -2315,7 +3565,7 @@ function loop(ts){
     if(guard>=6) acc=0;
   }
   render();
-  flushLog();
+  flushLog(); flushSlog();
   const now=Date.now();
   if(state && (uiDirty || now-lastUi>1000)){
     if(now-lastUi>250){ lastUi=now; rebuildSidebar(); }
@@ -2325,15 +3575,699 @@ function loop(ts){
 /* ============================================================
    按鈕
    ============================================================ */
+/* ============================================================
+   戰略層：火箭發射場 / 導彈發射平台 / 衛星 / 戰術·彈道·核導彈
+   ============================================================ */
+const MIS={
+  tac:{name:'戰術導彈',cost:150,pop:1,rng:700, spd:260,need:6, R:[50,100,170],     fr:[0.45,0.2,0.06], icp:0.15,icm:0.8, desc:'近程·輕型彈頭'},
+  bal:{name:'彈道導彈',cost:380,pop:2,rng:1800,spd:420,need:10,R:[60,120,200],     fr:[0.65,0.35,0.12],icp:0.15,icm:0.8, desc:'中遠程·重型彈頭'},
+  nuke:{name:'核導彈', cost:4500,pop:10,rng:4200,spd:600,need:30,R:[90,130,200,290],fr:[1,0.85,0.55,0.25],icp:0.1,icm:0.6, desc:'洲際·核彈頭'}
+};
+const INFRA={
+  launch:{name:'火箭發射場',cost:1200,need:20,terr:['plain','coast'],tip:'平原/海岸'},
+  silo:  {name:'導彈發射平台',cost:1500,need:25,terr:['mountain','plain'],tip:'山地/平原'}
+};
+const SAT_COST=900, SAT_TICKS=150, SILO_CAP=8;
+function slog(msg,cls){ const s=state; if(!s) return; (s.slogs ||= []).push({t:s.tick,msg,cls:cls||''}); if(s.slogs.length>100) s.slogs.shift(); slogDirty=true; }
+let slogDirty=true, slogOpen=true;
+function flushSlog(){
+  if(!slogDirty) return; slogDirty=false;
+  let box=document.getElementById('slog');
+  if(!box){ box=document.createElement('div'); box.id='slog';
+    box.style.cssText='position:fixed;top:52px;right:10px;width:310px;z-index:50;background:rgba(8,16,24,.88);border:1px solid #2a3e52;border-radius:6px;font-size:11px;color:#b8c8d8;backdrop-filter:blur(3px)';
+    box.onclick=e=>{ if(e.target.dataset&&e.target.dataset.tg){ slogOpen=!slogOpen; slogDirty=true; } };
+    document.body.appendChild(box); }
+  const L=(state&&state.slogs)||[];
+  const col={bad:'#ff8a7a',good:'#7fe08a',warn:'#ffd166'};
+  box.innerHTML=`<div data-tg="1" style="padding:4px 8px;cursor:pointer;color:#7fa8cc;font-weight:bold">戰略日誌 ${slogOpen?'▾':'▸'} <span style="color:#567">(${L.length})</span></div>`+
+    (slogOpen?`<div style="max-height:170px;overflow-y:auto;padding:0 8px 6px">${L.length?L.slice(-30).reverse().map(l=>`<div style="padding:1px 0;color:${col[l.cls]||'#b8c8d8'}"><span style="color:#567">[${l.t}]</span> ${escapeHtml(l.msg)}</div>`).join(''):'<div style="color:#567">尚無記錄</div>'}</div>`:'');
+}
+let aim=null, aimMouse=null, blasts=[], confirmOpen=false;
+function tf(){ return state.tick+acc/TICK_MS; }
+function misIcon(k,size){
+  const key=k+size; misIcon.c=misIcon.c||{};
+  if(misIcon.c[key]) return misIcon.c[key];
+  const c=document.createElement('canvas'); c.width=c.height=size*2; const g=c.getContext('2d');
+  drawMissile(g,k,size,size,size*1.7,0,false); return misIcon.c[key]=c.toDataURL();
+}
+function drawMissile(c,k,x,y,L,ang,flame){
+  c.save(); c.translate(x,y); c.rotate(ang||0);
+  const w=L*(k==='nuke'?0.34:k==='bal'?0.26:0.2);
+  const col=k==='nuke'?'#d94a3a':k==='bal'?'#cfd5dd':'#8fa58a', dk=k==='nuke'?'#8a2218':k==='bal'?'#8b95a1':'#56694f';
+  c.lineWidth=Math.max(1,L*0.04); c.strokeStyle='#0b1218';
+  if(flame){ const fl=L*(0.35+Math.random()*0.2); const gr=c.createLinearGradient(0,L*0.38,0,L*0.38+fl); gr.addColorStop(0,'#fff6c0'); gr.addColorStop(0.4,'#ffb030'); gr.addColorStop(1,'rgba(255,80,0,0)');
+    c.fillStyle=gr; c.beginPath(); c.moveTo(-w*0.4,L*0.38); c.lineTo(w*0.4,L*0.38); c.lineTo(0,L*0.38+fl); c.fill(); }
+  c.fillStyle=dk; c.beginPath(); c.moveTo(-w/2,L*0.12); c.lineTo(-w*1.1,L*0.42); c.lineTo(-w/2,L*0.38); c.closePath(); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(w/2,L*0.12); c.lineTo(w*1.1,L*0.42); c.lineTo(w/2,L*0.38); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle=col; c.beginPath(); c.rect(-w/2,-L*0.25,w,L*0.63); c.fill(); c.stroke();
+  c.fillStyle=k==='nuke'?'#ffd24a':dk; c.beginPath(); c.moveTo(-w/2,-L*0.25); c.quadraticCurveTo(-w*0.3,-L*0.45,0,-L*0.52); c.quadraticCurveTo(w*0.3,-L*0.45,w/2,-L*0.25); c.closePath(); c.fill(); c.stroke();
+  if(k==='bal'){ c.fillStyle='#e04b3b'; c.fillRect(-w/2,-L*0.08,w,L*0.1); }
+  if(k==='nuke'){
+    c.fillStyle='#ffd24a'; c.beginPath(); c.arc(0,L*0.08,w*0.36,0,6.283); c.fill(); c.stroke();
+    c.fillStyle='#111'; for(let i=0;i<3;i++){ c.beginPath(); c.moveTo(0,L*0.08); c.arc(0,L*0.08,w*0.33,i*2.094-0.5,i*2.094+0.5); c.closePath(); c.fill(); }
+  }
+  c.restore();
+}
+function nodeKm(a,b){ return Math.hypot(a.wx-b.wx,a.wy-b.wy); }
+/* ---------- 每 tick ---------- */
+function strategicTick(){
+  const s=state; if(!s.sat) s.sat={}; if(!s.mis) s.mis=[];
+  spaceTick(); aaNetTick();
+  for(let i=0;i<s.L;i++){
+    const nd=s.nodes[i]; if(!nd.infra) continue;
+    if(nd.infra.o!==nd.owner){ if(nd.infra.o==='player') log(`${nd.name} 的${INFRA[nd.infra.type].name}隨陣地易手而被摧毀！`,'bad'); delete nd.infra; delete nd.missiles; delete nd.mq; continue; }
+    const f=nd.infra;
+    if(!f.done){ f.prog++; if(f.prog>=INFRA[f.type].need){ f.done=1; if(nd.owner==='player') log(`${nd.name} 的${INFRA[f.type].name}建成。`,'good'); } continue; }
+    if(f.type==='silo' && nd.mq){
+      nd.mq.prog++;
+      if(nd.mq.prog>=MIS[nd.mq.k].need){
+        nd.missiles=nd.missiles||{tac:0,bal:0,nuke:0}; nd.missiles[nd.mq.k]=(nd.missiles[nd.mq.k]||0)+1;
+        if(nd.owner==='player') log(`${nd.name} 完成生產：${MIS[nd.mq.k].name}。`,nd.mq.k==='nuke'?'warn':'good'); delete nd.mq;
+      }
+    }
+  }
+  for(const a of s.armies){
+    if(!a.mq||!(a.eq.nsub>0)||a.units<=0) continue;
+    if(!subInPort(a)) continue;
+    a.mq.prog++;
+    if(a.mq.prog>=MIS[a.mq.k].need){ a.msl=a.msl||{tac:0,bal:0,nuke:0}; a.msl[a.mq.k]=(a.msl[a.mq.k]||0)+1; if(a.faction==='player') log(`「${a.name}」完成生產：${MIS[a.mq.k].name}。`,'good'); a.mq=null; }
+  }
+  // 導彈飛行與命中
+  for(let i=s.mis.length-1;i>=0;i--){ const m=s.mis[i]; if(s.tick>=m.t1){ s.mis.splice(i,1); missileImpact(m); } }
+  // 輻射傷害
+  for(const a of s.armies){
+    if(a.units<=0) continue; const n=a.from==null?a.node:a.to; if(n>=s.L) continue;
+    if(s.nodes[n].rad>s.tick) applyDamage(a,a.val*0.03,{});
+  }
+}
+function samNear(tn,f){
+  const s=state, T=s.nodes[tn]; let c=0;
+  for(const a of s.armies){ if(a.faction===f||a.units<=0||!(a.eq.sam>0)) continue; const p=armyPos(a); if(Math.hypot(p[0]-T.wx,p[1]-T.wy)<=260) c+=a.eq.sam; }
+  return c;
+}
+function missileImpact(m){
+  const s=state, M=MIS[m.k], T=s.nodes[m.tn], now=performance.now();
+  const sams=m.k==='space'?0:samNear(m.tn,m.f), aa=m.k==='space'?0:aaCover(m.tn,m.f), p=Math.min(M.icm,M.icp*sams)+0.35*aa;
+  if((sams>0||aa>0) && Math.random()<p){
+    blasts.push({x:T.wx,y:T.wy,k:'int',t0:now,R:90});
+    slog(`${FAC_NAME[m.f]||m.f}的${M.name}攻擊 ${T.name}：被攔截`,'good'); log(`${FAC_NAME[m.f]||m.f}的${M.name}在 ${T.name} 上空被防空系統攔截！`,m.f==='player'?'bad':'good'); return;
+  }
+  const nuke=m.k==='nuke';
+  blasts.push({x:T.wx,y:T.wy,k:nuke?'nuke':'conv',t0:now,R:M.R[M.R.length-1],R0:M.R[0],R1:M.R[1]});
+  const per={}; let tot=0;
+  for(const a of s.armies){
+    if(a.units<=0) continue; const p2=armyPos(a), d=Math.hypot(p2[0]-T.wx,p2[1]-T.wy);
+    let fr=0; for(let i=0;i<M.R.length;i++) if(d<=M.R[i]){ fr=M.fr[i]; break; }
+    if(!fr) continue; if(a.dom==='air' && a.from!=null && !nuke) continue;
+    const kills={}; applyDamage(a,a.val*fr,kills); let n=0; for(const k in kills) n+=kills[k];
+    per[a.faction]=(per[a.faction]||0)+n; tot+=n;
+  }
+  purge();
+  for(let i=0;i<s.L;i++){
+    const nd=s.nodes[i], d=Math.hypot(nd.wx-T.wx,nd.wy-T.wy);
+    if(d<=M.R[0]*(nuke?1.4:1)){ if(nd.infra||nd.missiles){ delete nd.infra; delete nd.missiles; delete nd.mq; } nd.fort=0; }
+    if(nuke){
+      if(d<=M.R[1]){ nd.fort=0; if(!nd.scorch){ nd.scorch=1; nd.income*=0.35; nd.popGrowth*=0.3; nd.popCap=Math.max(1,nd.popCap*0.5); }
+        if(nd.owner!=='neutral' && s.pop[nd.owner]!=null) s.pop[nd.owner]-=4; }
+      if(d<=M.R[3]) nd.rad=s.tick+150;
+    }
+  }
+  const who=FAC_NAME[m.f]||m.f, parts=Object.keys(per).map(f=>`${FAC_NAME[f]||f} ${per[f]}`).join('、')||'無';
+  log(`${nuke?'☢ 核爆！':'導彈命中：'}${who}的${M.name}擊中 ${T.name}，擊毀單位：${parts}${nuke?'；該區域遭受輻射污染。':'。'}`,nuke?'bad':'warn');
+  slog(`${nuke?'☢ ':''}${who}的${M.name}命中 ${T.name}（${T.owner==='neutral'?'中立':FAC_NAME[T.owner]||T.owner}），擊毀 ${tot} 單位`,nuke?'bad':'warn');
+  if(nuke) toastNuke=now;
+}
+let toastNuke=0;
+/* ---------- 建造 / 生產 / 發射 ---------- */
+function buildInfra(nid,type,f){
+  f=f||'player'; const s=state, nd=s.nodes[nid], I=INFRA[type];
+  if(!nd||nd.owner!==f||nd.infra||!I.terr.includes(nd.terrain)) return false;
+  if(s.res[f]<I.cost){ if(f==='player') log('資源不足。','warn'); return false; }
+  s.res[f]-=I.cost; nd.infra={type,prog:0,done:0,o:f}; if(f==='player') log(`開始在 ${nd.name} 建造${I.name}。`); return true;
+}
+function subInPort(a){
+  const s=state; if(a.dom!=='sea'||a.from!=null||a.node<s.L) return false;
+  for(const lid of s.lk[a.node]) if(lid<s.L && s.nodes[lid].owner===a.faction) return true;
+  return false;
+}
+function queueSubMissile(aid,k,f){
+  f=f||'player'; const s=state, a=s.armies.find(x=>x.id===aid), M=MIS[k]; if(!a||a.faction!==f||!(a.eq.nsub>0)||a.mq) return;
+  if(!subInPort(a)){ if(f==='player') log('核潛艇必須停靠在己方港口旁的海域才能生產導彈。','warn'); return; }
+  const have=a.msl?Object.values(a.msl).reduce((x,y)=>x+y,0):0; if(have>=a.eq.nsub*4){ if(f==='player') log('核潛艇導彈艙已滿（每艘 4 枚）。','warn'); return; }
+  if(s.res[f]<M.cost||s.pop[f]+POP_DEBT<M.pop){ if(f==='player') log('資源或人口不足。','warn'); return; }
+  s.res[f]-=M.cost; s.pop[f]-=M.pop; a.mq={k,prog:0};
+}
+function subPanel(a){
+  const s=state, inP=subInPort(a), have=a.msl||{}, tot=Object.values(have).reduce((x,y)=>x+y,0), cap=a.eq.nsub*4;
+  let h=`<div style="margin-top:6px;border-top:1px solid #16202b;padding-top:5px"><div style="font-size:11px;color:#7fa8cc;margin-bottom:3px">核潛艇導彈艙 ${tot}/${cap} · ${inP?'<span style="color:#7fe08a">港內：可生產</span>':'<span style="color:#ffb36b">不在港口：僅可發射</span>'}</div>`;
+  for(const k of ['tac','bal','nuke']){ const M=MIS[k], c=have[k]||0;
+    h+=`<div class="row" style="align-items:center"><img src="${misIcon(k,14)}" style="height:26px"><span style="flex:1;font-size:11px">${M.name} ×${c}<br><span style="color:#6b8296;font-size:9px">射程 ${(M.rng/CELL).toFixed(0)} 格</span></span>
+      <button class="mini" data-act="sm${k}:${a.id}" ${(a.mq||!inP||s.res.player<M.cost||tot>=cap)?'disabled':''}>${M.cost}</button>
+      <button class="mini pri" data-act="sa${k}:${a.id}" ${c>0?'':'disabled'}>🎯發射</button></div>`; }
+  h+=a.mq?`<div style="font-size:11px;color:#ffd166">生產中：${MIS[a.mq.k].name} ${a.mq.prog}/${MIS[a.mq.k].need}${inP?'':'（離港暫停）'}</div>`:'';
+  return h+'</div>';
+}
+function queueMissile(nid,k,f){
+  f=f||'player'; const s=state, nd=s.nodes[nid], M=MIS[k];
+  if(!nd.infra||!nd.infra.done||nd.infra.type!=='silo'||nd.mq||nd.owner!==f) return false;
+  const have=Object.values(nd.missiles||{}).reduce((a,b)=>a+b,0); if(have>=SILO_CAP){ if(f==='player') log('發射平台已滿。','warn'); return false; }
+  if(s.res[f]<M.cost||s.pop[f]+POP_DEBT<M.pop){ if(f==='player') log('資源或人口不足。','warn'); return false; }
+  s.res[f]-=M.cost; s.pop[f]-=M.pop; nd.mq={k,prog:0}; return true;
+}
+function launchSat(nid,f){
+  f=f||'player'; const s=state, nd=s.nodes[nid];
+  if(!nd.infra||!nd.infra.done||nd.infra.type!=='launch'||nd.owner!==f) return false;
+  if((s.sats||[]).filter(x=>x.f===f).length>=SAT_MAX){ if(f==='player') log(`每個勢力最多同時擁有 ${SAT_MAX} 顆衛星。`,'warn'); return false; }
+  if(s.res[f]<SAT_COST){ if(f==='player') log('資源不足。','warn'); return false; }
+  s.res[f]-=SAT_COST; if(!s.sat) s.sat={};
+  s.sat[f]=1e9;
+  (s.sats ||= []).push({id:(s.nextSat=(s.nextSat||0)+1),f,exp:s.sat[f],a0:Math.random(),lane:Math.floor(Math.random()*3)});
+  blasts.push({x:nd.wx,y:nd.wy,k:'sat',t0:performance.now(),R:60});
+  slog(`${FAC_NAME[f]||f} 發射衛星（永久在軌）`,f==='player'?'good':'warn');
+  log(f==='player'?`衛星發射成功！永久提供全域即時監控。`:`${FAC_NAME[f]}發射了偵察衛星。`,f==='player'?'good':'warn'); computeVision(); return true;
+}
+function exposedTo(tn,k,f){
+  const s=state,T=s.nodes[tn],Rm=MIS[k].R[MIS[k].R.length-1]; let n=0;
+  for(const a of s.armies){ if(a.faction!==f||a.units<=0) continue; const p=armyPos(a); if(Math.hypot(p[0]-T.wx,p[1]-T.wy)<=Rm) n++; }
+  for(let i=0;i<s.L;i++){ const nd=s.nodes[i]; if(nd.owner===f&&Math.hypot(nd.wx-T.wx,nd.wy-T.wy)<=Rm) n++; }
+  return n;
+}
+function srcOf(nid,aid){
+  const s=state;
+  if(aid!=null){ const a=s.armies.find(x=>x.id===aid); if(!a||a.units<=0) return null; const p=armyPos(a); return {id:-1,wx:p[0],wy:p[1],name:a.name,missiles:a.msl,faction:a.faction}; }
+  const n=s.nodes[nid]; return {id:nid,wx:n.wx,wy:n.wy,name:n.name,missiles:n.missiles,faction:n.owner};
+}
+function fireMissile(nid,k,tn,f,aid){
+  f=f||'player'; if(k==='space'){ fireSpace(aid,tn,f); return; } const s=state, A=srcOf(nid,aid), B=s.nodes[tn];
+  if(!A||!A.missiles||!(A.missiles[k]>0)) return;
+  A.missiles[k]--; if(!s.mis) s.mis=[];
+  const dist=nodeKm(A,B), dur=Math.max(4,Math.ceil(dist/MIS[k].spd));
+  slog(`${FAC_NAME[f]||f} 自 ${A.name}${aid!=null?'（核潛艇）':''} 發射${MIS[k].name}，目標 ${B.name}`,k==='nuke'?'bad':'warn');
+  s.mis.push({id:(s.nextMis=(s.nextMis||0)+1),f,k,sx:A.wx,sy:A.wy,tx:B.wx,ty:B.wy,tn,t0:tf(),t1:s.tick+dur,dist});
+  if(f==='player'){ log(`🚀 已發射${MIS[k].name}，目標 ${B.name}，預計 ${dur} tick 後命中。`,'warn'); aim=null; uiDirty=true; }
+  else if(s.spectate||exposedTo(tn,k,'player')) log(`⚠ 偵測到${FAC_NAME[f]}發射${MIS[k].name}！目標 ${B.name}，${dur} tick 後命中${k==='nuke'?'——核打擊預警，部隊請立即疏散！':'。'}`,'bad');
+}
+function startAim(nid,k,aid){ const A=srcOf(nid,aid); if(!A||!A.missiles||!(A.missiles[k]>0)) return; aim={nid,k,aid:aid==null?null:aid}; state.selNode=null; uiDirty=true; log(`瞄準中：請在射程圈內點選目標節點（右鍵/Esc 取消）。`,'warn'); }
+function openConfirm(nid,k,tn,aid){
+  const s=state, M=MIS[k], A=k==='space'?{id:-1,wx:0,wy:0,name:'近地軌道'}:srcOf(nid,aid), T=s.nodes[tn]; confirmOpen=true;
+  const prev=paused; paused=true;
+  const Rm=M.R[M.R.length-1]; let myA=0,myN=0;
+  for(const a of s.armies){ if(a.faction!=='player'||a.units<=0) continue; const p=armyPos(a); if(Math.hypot(p[0]-T.wx,p[1]-T.wy)<=Rm) myA++; }
+  for(let i=0;i<s.L;i++){ const n=s.nodes[i]; if(n.owner==='player'&&Math.hypot(n.wx-T.wx,n.wy-T.wy)<=Rm) myN++; }
+  const dist=nodeKm(A,T), dur=k==='space'?2:Math.max(4,Math.ceil(dist/M.spd));
+  const ow=T.owner==='neutral'?'中立':(FAC_NAME[T.owner]||T.owner);
+  const warn=(myA||myN)?`<div style="color:#ff6b5a;margin:6px 0">⚠ 殺傷範圍內有己方 ${myA} 支軍隊、${myN} 個己方節點，將受到波及！</div>`:'';
+  const ov=document.createElement('div'); ov.className='modal'; ov.style.display='flex'; ov.style.zIndex=2000;
+  const close=()=>{ ov.remove(); confirmOpen=false; paused=prev; };
+  const step1=()=>{
+    ov.innerHTML=`<div class="modal-content" style="max-width:380px"><h3 style="margin:0 0 8px">打擊確認 (1/2)</h3>
+      <div style="font-size:12px;line-height:1.7"><img src="${misIcon(k,18)}" style="vertical-align:middle;height:30px"> <b>${M.name}</b>　發射點：${A.name}<br>
+      目標：<b>${T.name}</b>（${ow}）<br>${k==='space'?'軌道打擊（無法攔截）':'距離 '+(dist/CELL).toFixed(1)+' 格'} · ${k==='space'?'命中':'飛行約'} ${dur} tick<br>
+      殺傷半徑：核心 ${(M.R[0]/CELL).toFixed(1)} 格 → 外圈 ${(Rm/CELL).toFixed(1)} 格</div>${warn}
+      <div class="row" style="margin-top:10px;gap:8px"><button class="mini" id="cfNo">取消</button><button class="mini pri" id="cfYes">確認目標</button></div></div>`;
+    ov.querySelector('#cfNo').onclick=close; ov.querySelector('#cfYes').onclick=step2;
+  };
+  const step2=()=>{
+    let c=3;
+    ov.innerHTML=`<div class="modal-content" style="max-width:380px;border:2px solid #e04b3b"><h3 style="margin:0 0 8px;color:#ff6b5a">最終確認 (2/2)</h3>
+      <div style="font-size:12px;line-height:1.7">即將對 <b>${T.name}</b> 發射<b>${M.name}</b>。<br><b style="color:#ff6b5a">發射後無法撤回、無法中止。</b>${k==='nuke'?'<br>☢ 核彈將造成大範圍毀滅、永久經濟損害與輻射污染，且不分敵我。':''}</div>${warn}
+      <div class="row" style="margin-top:10px;gap:8px"><button class="mini" id="cfNo">中止</button><button class="mini" id="cfGo" disabled style="background:#7a1d14;color:#fff">🚀 發射 (${c})</button></div></div>`;
+    ov.querySelector('#cfNo').onclick=()=>{ clearInterval(iv); close(); };
+    const go=ov.querySelector('#cfGo');
+    const iv=setInterval(()=>{ c--; if(c<=0){ clearInterval(iv); go.disabled=false; go.textContent='🚀 發射！'; } else go.textContent=`🚀 發射 (${c})`; },1000);
+    go.onclick=()=>{ clearInterval(iv); close(); fireMissile(nid,k,tn,'player',aid); };
+  };
+  document.body.appendChild(ov); step1();
+}
+function aimClick(sx,sy){
+  const sp=aim.k==='space'; const s=state, A=sp?{id:-1,wx:0,wy:0}:srcOf(aim.nid,aim.aid), M=MIS[aim.k]; let best=null,bd=1e9; if(!A){ aim=null; return; }
+  for(const nd of s.nodes){ const [x,y]=w2s(nd.wx,nd.wy), d=Math.hypot(x-sx,y-sy); if(d<Math.max(12,20*cam.zoom)&&d<bd){bd=d;best=nd;} }
+  if(!best){ log('請點選一個節點作為目標。','warn'); return; }
+  if(best.id===A.id){ log('不能以發射點為目標。','warn'); return; }
+  if(!sp&&nodeKm(A,best)>M.rng){ log('目標超出射程！','warn'); return; }
+  openConfirm(aim.nid,aim.k,best.id,sp?aim.sw:aim.aid);
+}
+/* ---------- 面板 ---------- */
+function radInfo(n){
+  const s=state; if(n.kind!=='land') return ''; let h='';
+  if(n.rad>s.tick) h+=`<div style="margin-top:6px;padding:4px 6px;border:1px solid #4a8a3a;background:rgba(80,160,60,.12);font-size:11px;color:#a6f07c">☢ 輻射污染中：約 <b>${n.rad-s.tick}</b> tick 後消退（駐軍每 tick 損耗約 3%）</div>`;
+  if(n.scorch) h+=`<div style="margin-top:4px;font-size:10px;color:#c99">核爆永久損害：收入、人口增長與人口上限已大幅下降</div>`;
+  return h;
+}
+function infraPanel(n){
+  const s=state; if(n.kind!=='land'||n.owner!=='player') return '';
+  let h=`<div style="margin-top:8px;border-top:1px solid #16202b;padding-top:5px"><div style="font-size:11px;color:#7fa8cc;margin-bottom:4px">戰略設施</div>`;
+  const rs=s.res.player;
+  if(!n.infra){
+    for(const t in INFRA){ const I=INFRA[t]; if(!I.terr.includes(n.terrain)){ h+=`<div class="row" style="font-size:10px;color:#566"><span>${I.name}：需${I.tip}</span></div>`; continue; }
+      h+=`<div class="row"><span style="font-size:11px">${I.name}</span><button class="mini pri" data-act="b${t}:${n.id}" ${rs<I.cost?'disabled':''}>${I.cost} 資源 · ${I.need}t</button></div>`; }
+    return h+'</div>';
+  }
+  const I=INFRA[n.infra.type];
+  if(!n.infra.done) return h+`<div class="row" style="font-size:11px"><span>${I.name}建設中</span><span>${n.infra.prog}/${I.need}</span></div></div>`;
+  h+=`<div class="row" style="font-size:11px"><b>${I.name}</b><span style="color:#7fe08a">運作中</span></div>`;
+  if(n.infra.type==='launch'){
+    const left=(s.sats||[]).filter(x=>x.f==='player').length;
+    h+=`<div class="row"><span style="font-size:11px">🛰 衛星 ${left}/${SAT_MAX}（永久）</span><button class="mini pri" data-act="satl:${n.id}" ${(rs<SAT_COST||left>=SAT_MAX)?'disabled':''}>${SAT_COST} 資源</button></div><div class="row"><span style="font-size:11px">☄ 天基武器 ${(s.sw||[]).filter(x=>x.f==='player').length}/${SW_MAX}（永久）</span><button class="mini pri" data-act="swl:${n.id}" ${(rs<SW_COST||(s.sw||[]).filter(x=>x.f==='player').length>=SW_MAX)?'disabled':''}>${SW_COST} 資源</button></div><div style="font-size:10px;color:#6b8">每勢力最多 3 顆衛星（永久、全圖視野）、4 枚天基武器（永久在軌，每 20t 自動充能一次（最多存 3 次），打擊敵方衛星／天基武器，或對地軌道轟炸且不可攔截）。</div>`;
+  } else if(n.infra.type==='aa'){
+    h+=`<div style="font-size:10px;color:#6b8">覆蓋半徑約 ${AA_R/CELL} 格：範圍內敵方空中單位每 tick 持續受損；對導彈攔截率 +35%/座，可疊加超過 100%（不能攔截天基轟炸）。被敵方佔領即化為普通節點。</div>`;
+  } else {
+    const have=n.missiles||{};
+    for(const k of ['tac','bal','nuke']){ const M=MIS[k], c=have[k]||0;
+      h+=`<div class="row" style="align-items:center"><img src="${misIcon(k,14)}" style="height:26px"><span style="flex:1;font-size:11px">${M.name} ×${c}<br><span style="color:#6b8296;font-size:9px">射程 ${(M.rng/CELL).toFixed(0)} 格 · 人口${M.pop}</span></span>
+        <button class="mini" data-act="mq${k}:${n.id}" ${(n.mq||rs<M.cost)?'disabled':''}>${M.cost}</button>
+        <button class="mini pri" data-act="aim${k}:${n.id}" ${c>0?'':'disabled'}>🎯發射</button></div>`; }
+    h+=n.mq?`<div style="font-size:11px;color:#ffd166">生產中：${MIS[n.mq.k].name} ${n.mq.prog}/${MIS[n.mq.k].need}</div>`:`<div style="font-size:10px;color:#6b8">價格鍵=生產一枚（一次一枚，庫存上限 ${SILO_CAP}）。</div>`;
+  }
+  return h+'</div>';
+}
+/* ---------- 繪製 ---------- */
+function drawInfra(z){
+  const s=state; const fog=fogOn()&&s.vis&&s.vis.player, pv=fog?s.vis.player:null;
+  for(let i=0;i<s.L;i++){
+    const nd=s.nodes[i]; if(!nd.infra) continue; if(fog&&!pv[i]) continue;
+    const [x,y]=w2s(nd.wx,nd.wy); if(x<-40||x>VW+40||y<-40||y>VH+40) continue;
+    const r=Math.max(9,13*z), col=FAC_COLOR[nd.owner]||'#999', I=nd.infra;
+    if(I.type==='aa'&&I.done&&(nd.owner==='player'?cfg.aaOwn:cfg.aaEnemy)){ ctx.strokeStyle=hexA(col,0.35); ctx.lineWidth=1.5; ctx.setLineDash([8,6]); ctx.beginPath(); ctx.arc(x,y,AA_R*z,0,6.283); ctx.stroke(); ctx.setLineDash([]); }
+    ctx.save(); ctx.translate(x,y-r*1.6);
+    ctx.fillStyle='#0d1820'; ctx.strokeStyle=col; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(0,0,r,0,6.283); ctx.fill(); ctx.stroke();
+    if(!I.done){ ctx.strokeStyle='#ffd166'; ctx.beginPath(); ctx.arc(0,0,r+3,-1.57,-1.57+6.283*I.prog/INFRA[I.type].need); ctx.stroke(); }
+    if(I.type==='launch'){ ctx.fillStyle='#cfd5dd'; ctx.beginPath(); ctx.moveTo(0,-r*0.7); ctx.lineTo(r*0.3,r*0.5); ctx.lineTo(-r*0.3,r*0.5); ctx.fill(); ctx.fillStyle=col; ctx.fillRect(-r*0.6,r*0.5,r*1.2,r*0.2); }
+    else if(I.type==='aa'){ ctx.fillStyle='#8fd0ff'; ctx.beginPath(); ctx.moveTo(0,-r*0.7); ctx.lineTo(r*0.65,-r*0.3); ctx.lineTo(r*0.5,r*0.45); ctx.lineTo(0,r*0.75); ctx.lineTo(-r*0.5,r*0.45); ctx.lineTo(-r*0.65,-r*0.3); ctx.closePath(); ctx.fill(); ctx.strokeStyle='#0a1016'; ctx.lineWidth=1; ctx.stroke(); ctx.fillStyle=col; ctx.fillRect(-r*0.12,-r*0.4,r*0.24,r*0.7); }
+    else { const have=nd.missiles||{}; const k=have.nuke>0?'nuke':have.bal>0?'bal':'tac'; drawMissile(ctx,k,0,0,r*1.5,0,false);
+      const c=(have.tac||0)+(have.bal||0)+(have.nuke||0);
+      if(c){ ctx.fillStyle='#ffd166'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.fillText(c,r*0.95,r*1.15); } }
+    ctx.restore();
+  }
+}
+function drawMissiles(z){
+  const s=state; if(!s.mis||!s.mis.length) return; const t=tf();
+  for(const m of s.mis){
+    if(m.k==='space'){ drawSpaceBeam(m,z); continue; }
+    const u=Math.max(0,Math.min(1,(t-m.t0)/(m.t1-m.t0)));
+    const pt=(uu)=>{ const wx=m.sx+(m.tx-m.sx)*uu, wy=m.sy+(m.ty-m.sy)*uu, h=Math.sin(Math.PI*uu)*m.dist*0.22; const [x,y]=w2s(wx,wy); return [x,y-h*z,h]; };
+    const [gx,gy]=w2s(m.sx,m.sy), [tx,ty]=w2s(m.tx,m.ty);
+    const nuke=m.k==='nuke', col=nuke?'255,90,60':'255,200,90';
+    ctx.save();
+    ctx.setLineDash([6,6]); ctx.strokeStyle=`rgba(${col},0.35)`; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(tx,ty); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle=`rgba(${col},0.55)`; ctx.lineWidth=Math.max(1.5,2*z); ctx.beginPath();
+    for(let i=0;i<=24;i++){ const [x,y]=pt(i/24*u); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); } ctx.stroke();
+    const pulse=0.5+0.5*Math.sin(performance.now()/160), M=MIS[m.k], Rr=M.R[M.R.length-1]*z;
+    ctx.strokeStyle=`rgba(255,70,50,${0.4+0.4*pulse})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(tx,ty,Rr,0,6.283); ctx.stroke();
+    ctx.beginPath(); ctx.arc(tx,ty,12,0,6.283); ctx.moveTo(tx-20,ty); ctx.lineTo(tx+20,ty); ctx.moveTo(tx,ty-20); ctx.lineTo(tx,ty+20); ctx.stroke();
+    if(nuke){ ctx.fillStyle=`rgba(255,60,40,${0.06+0.08*pulse})`; ctx.beginPath(); ctx.arc(tx,ty,Rr,0,6.283); ctx.fill(); }
+    const [x,y]=pt(u), [x2,y2]=pt(Math.min(1,u+0.03));
+    const ang=Math.atan2(y2-y,x2-x)+Math.PI/2;
+    const sz=Math.max(22,(nuke?36:28)*Math.min(1.4,z+0.4));
+    drawMissile(ctx,m.k,x,y,sz,ang,true);
+    ctx.fillStyle='#ffd166'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.fillText(`${M.name} ${Math.max(0,Math.ceil(m.t1-t))}t`,x,y-sz*0.7);
+    ctx.restore();
+  }
+}
+function drawBlasts(z){
+  const now=performance.now();
+  for(let i=blasts.length-1;i>=0;i--){
+    const b=blasts[i], e=(now-b.t0)/1000, dur=b.k==='nuke'?10:b.k==='conv'?1.6:1.2;
+    if(e>dur){ blasts.splice(i,1); continue; }
+    const [x,y]=w2s(b.x,b.y);
+    ctx.save();
+    if(b.k==='nuke'){
+      drawNuke(b,e,x,y,z);
+    } else if(b.k==='conv'){
+      const rr=b.R*z*Math.min(1,e/0.7), al=Math.max(0,1-e/1.6);
+      const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(1,b.R0*z*1.3)); g.addColorStop(0,`rgba(255,250,200,${al})`); g.addColorStop(0.5,`rgba(255,150,40,${al*0.8})`); g.addColorStop(1,'rgba(200,50,0,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,Math.max(1,b.R0*z*1.3),0,6.283); ctx.fill();
+      ctx.strokeStyle=`rgba(255,190,100,${al})`; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,rr,0,6.283); ctx.stroke();
+    } else if(b.k==='int'){
+      const al=1-e/1.2; ctx.strokeStyle=`rgba(120,220,255,${al})`; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,b.R*z*(0.3+e),0,6.283); ctx.stroke();
+      ctx.fillStyle=`rgba(180,240,255,${al})`; ctx.font='bold 13px sans-serif'; ctx.textAlign='center'; ctx.fillText('被攔截',x,y-b.R*z*0.6);
+    } else if(b.k==='sat'){
+      const al=1-e/1.2; ctx.strokeStyle=`rgba(120,200,255,${al})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,20+e*60,0,6.283); ctx.stroke();
+      ctx.fillStyle=`rgba(255,255,255,${al})`; ctx.fillRect(x-1.5,y-e*160,3,30);
+    }
+    ctx.restore();
+  }
+  // 輻射區
+  const s=state; const t=s.tick;
+  for(let i=0;i<s.L;i++){ const nd=s.nodes[i]; if(!(nd.rad>t)) continue; const [x,y]=w2s(nd.wx,nd.wy); if(x<-80||x>VW+80||y<-80||y>VH+80) continue;
+    const pu=0.5+0.5*Math.sin(now/500+i), rr=70*cam.zoom+20;
+    if(!radSpr){ radSpr=document.createElement('canvas'); radSpr.width=radSpr.height=128; const g2=radSpr.getContext('2d'), gr=g2.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(120,255,80,1)'); gr.addColorStop(1,'rgba(120,255,80,0)'); g2.fillStyle=gr; g2.fillRect(0,0,128,128); }
+    ctx.globalAlpha=0.12+0.08*pu; ctx.drawImage(radSpr,x-rr,y-rr,rr*2,rr*2); ctx.globalAlpha=1;
+    if(cam.zoom>0.45){ ctx.fillStyle='rgba(170,255,120,.9)'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.fillText('☢ '+(nd.rad-t)+'t',x,y-14); } }
+}
+function puffSprite(kind,i){
+  puffSprite.c=puffSprite.c||{}; const key=kind+i; if(puffSprite.c[key]) return puffSprite.c[key];
+  const S=96, c=document.createElement('canvas'); c.width=c.height=S; const g=c.getContext('2d');
+  const rnd=(a=>()=>(a=(a*16807)%2147483647)/2147483647)(i*977+kind.length*131+7);
+  const blobs=kind==='fire'?3:7;
+  for(let k=0;k<blobs;k++){
+    const bx=S/2+(rnd()-.5)*S*(kind==='fire'?0.2:0.36), by=S/2+(rnd()-.5)*S*(kind==='fire'?0.2:0.36), br=S*(kind==='fire'?0.36:0.2+rnd()*0.14);
+    const gr=g.createRadialGradient(bx,by,0,bx,by,br);
+    if(kind==='fire'){ gr.addColorStop(0,'rgba(255,250,220,1)'); gr.addColorStop(0.3,'rgba(255,200,80,.9)'); gr.addColorStop(0.65,'rgba(255,100,20,.5)'); gr.addColorStop(1,'rgba(180,40,0,0)'); }
+    else { const sh=Math.floor(70+rnd()*50); gr.addColorStop(0,`rgba(${sh+25},${sh+10},${sh},.95)`); gr.addColorStop(0.6,`rgba(${sh},${sh-5},${sh-10},.7)`); gr.addColorStop(1,`rgba(${sh-15},${sh-20},${sh-25},0)`); }
+    g.fillStyle=gr; g.beginPath(); g.arc(bx,by,br,0,6.283); g.fill();
+  }
+  return puffSprite.c[key]=c;
+}
+function nukeParts(){
+  const P={stem:[],cap:[],dust:[],fire:[]}, r=Math.random;
+  for(let i=0;i<34;i++) P.stem.push({f:i/33,ph:r()*6.28,wob:8+r()*16,s:0.7+r()*0.5,sp:Math.floor(r()*5)});
+  for(let i=0;i<80;i++) P.cap.push({th:r()*6.283,rho:Math.sqrt(r()),s:0.7+r()*0.7,sp:Math.floor(r()*5),sk:r()<0.3,ph:r()*6.28});
+  for(let i=0;i<26;i++) P.dust.push({a:r()*6.283,s:0.6+r()*0.7,d:0.7+r()*0.4,sp:Math.floor(r()*5)});
+  for(let i=0;i<22;i++) P.fire.push({th:r()*6.283,rho:r(),s:0.6+r()*0.6,sp:Math.floor(r()*3)});
+  P.cap.sort((a,b)=>Math.sin(a.th)-Math.sin(b.th));
+  return P;
+}
+function drawNuke(b,e,x,y,z){
+  const P=b.P||(b.P=nukeParts()), R=b.R, k=R/290, fade=e<7?1:Math.max(0,1-(e-7)/3), st=R*z<90?3:R*z<180?2:1;
+  const ex=(a)=>1-Math.exp(-a);
+  // 地面火球（初期）
+  const fb=b.R1*z*ex(e*2.4), a1=e<2.5?1:Math.max(0,1-(e-2.5)/2.5);
+  if(a1>0){ const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(1,fb)); g.addColorStop(0,`rgba(255,255,240,${a1})`); g.addColorStop(0.4,`rgba(255,200,80,${a1})`); g.addColorStop(0.75,`rgba(255,100,20,${a1*0.8})`); g.addColorStop(1,'rgba(150,30,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,Math.max(1,fb),0,6.283); ctx.fill(); }
+  // 衝擊波
+  for(let q=0;q<2;q++){ const ee=e-q*0.5; if(ee<=0) continue; const rr=R*z*Math.min(1,ee/2.6), al=Math.max(0,1-ee/3.4)*0.85;
+    if(al>0){ ctx.strokeStyle=`rgba(255,240,210,${al})`; ctx.lineWidth=(q?3:6)*Math.max(.6,z); ctx.beginPath(); ctx.arc(x,y,rr,0,6.283); ctx.stroke(); ctx.strokeStyle=`rgba(255,200,120,${al*0.4})`; ctx.lineWidth=(q?8:16)*Math.max(.6,z); ctx.stroke(); } }
+  // 地面塵暴環
+  for(let pi=0;pi<P.dust.length;pi+=st){ const d=P.dust[pi]; const rr=R*0.95*z*ex(e*0.9)*d.d, px=x+Math.cos(d.a)*rr, py=y+Math.sin(d.a)*rr*0.35, sz=(46+30*Math.min(1,e/3))*k*z*d.s;
+    ctx.globalAlpha=Math.min(1,e*1.2)*fade*0.6; ctx.drawImage(puffSprite('smoke',d.sp),px-sz,py-sz*0.7,sz*2,sz*1.4); }
+  ctx.globalAlpha=1;
+  if(e<0.25) return;
+  const Hmax=R*1.05, H=Hmax*ex((e-0.2)/2.3), cw=R*0.5*ex((e-0.6)/2.0);
+  // 煙柱
+  for(let pi=0;pi<P.stem.length;pi+=st){ const p=P.stem[pi];
+    const hy=H*p.f; if(p.f*Hmax*0.9>H) continue;
+    const age=e-0.2-p.f*1.2, px=x+Math.sin(e*0.9+p.ph)*p.wob*k*z*(0.5+p.f), py=y-hy*z;
+    const sz=(34+22*(1-p.f))*k*z*p.s*(0.6+0.4*Math.min(1,e/2.5));
+    ctx.globalAlpha=Math.min(1,Math.max(0,age)*1.5)*fade; ctx.drawImage(puffSprite('smoke',p.sp),px-sz,py-sz,sz*2,sz*2);
+    const af=Math.max(0,1-age/(2.2+(1-p.f)*1.5))*Math.min(1,e*2); if(af>0.02){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=af*0.9*fade; ctx.drawImage(puffSprite('fire',p.sp%3),px-sz*0.9,py-sz*0.9,sz*1.8,sz*1.8); ctx.globalCompositeOperation='source-over'; }
+  }
+  // 雲帽（翻滾的環形渦流）
+  const top=y-H*z;
+  const caps=P.cap;
+  for(let pi=0;pi<caps.length;pi+=st){ const p=caps[pi];
+    const roll=p.th+e*0.55, rr=cw*z*(p.sk?0.9:0.15+0.85*p.rho);
+    const px=x+Math.cos(roll)*rr*(p.sk?1:1)+Math.sin(e*0.7+p.ph)*5*k*z;
+    const py=top+(p.sk?Math.sin(roll)*cw*0.16*z+cw*0.1*z:-Math.abs(Math.sin(roll))*cw*0.5*z*(0.35+0.65*p.rho)+cw*0.1*z);
+    const sz=(40+36*Math.min(1,(e-0.6)/2.5))*k*z*p.s;
+    const age=e-0.5-p.rho*0.6;
+    ctx.globalAlpha=Math.min(1,Math.max(0,age)*1.2)*fade*0.95; ctx.drawImage(puffSprite('smoke',p.sp),px-sz,py-sz,sz*2,sz*2);
+    const af=Math.max(0,1-age/(3.0+ (1-p.rho)*2.5)); if(af>0.02){ ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=af*fade; ctx.drawImage(puffSprite('fire',p.sp%3),px-sz*0.85,py-sz*0.85,sz*1.7,sz*1.7); ctx.globalCompositeOperation='source-over'; }
+  }
+  // 雲帽內部熾熱核心
+  const ca=Math.max(0,1-(e-0.5)/4.5);
+  if(ca>0.02){ ctx.globalCompositeOperation='lighter'; for(let pi=0;pi<P.fire.length;pi+=st){ const p=P.fire[pi]; const roll=p.th+e*0.4, rr=cw*z*0.55*p.rho, sz=(46+20*Math.min(1,e/3))*k*z*p.s;
+      ctx.globalAlpha=ca*0.7*fade; ctx.drawImage(puffSprite('fire',p.sp),x+Math.cos(roll)*rr-sz,top-Math.abs(Math.sin(roll))*cw*0.28*z-sz,sz*2,sz*2); } ctx.globalCompositeOperation='source-over'; }
+  ctx.globalAlpha=1;
+}
+let radSpr=null;
+function shakeAmt(){ const n=performance.now(); let a=0; for(const b of blasts){ if(b.k!=='nuke') continue; const e=(n-b.t0)/1000; if(e<3.5) a=Math.max(a,(1-e/3.5)*14); else continue; } return a; }
+function drawFlash(){
+  const n=performance.now(); let a=0;
+  for(const b of blasts){ if(b.k!=='nuke') continue; const e=(n-b.t0)/1000; if(e<1.6) a=Math.max(a,Math.pow(1-e/1.6,1.5)*0.95); }
+  if(a>0.01){ ctx.fillStyle=`rgba(255,252,235,${a})`; ctx.fillRect(0,0,VW,VH); }
+  const s=state; if(s.sat&&s.sat.player>s.tick&&!s.spectate){ ctx.fillStyle='rgba(140,210,255,.85)'; ctx.font='bold 12px sans-serif'; ctx.textAlign='left'; ctx.fillText('🛰 衛星監控中',12,VH-14); }
+}
+function drawAimOverlay(){
+  if(!aim||!state) return; const sp=aim.k==='space'; const s=state, A=sp?{id:-1,wx:0,wy:0}:srcOf(aim.nid,aim.aid), M=MIS[aim.k]; if(!A){ aim=null; return; }
+  const [x,y]=w2s(A.wx,A.wy); ctx.save();
+  ctx.strokeStyle='rgba(255,90,60,.9)'; ctx.lineWidth=2; ctx.setLineDash([10,6]); if(!sp){ ctx.beginPath(); ctx.arc(x,y,M.rng*cam.zoom,0,6.283); ctx.stroke(); ctx.fillStyle='rgba(255,90,60,.05)'; ctx.fill(); } ctx.setLineDash([]);
+  if(aimMouse){ let best=null,bd=1e9; for(const nd of s.nodes){ const [nx,ny]=w2s(nd.wx,nd.wy), d=Math.hypot(nx-aimMouse[0],ny-aimMouse[1]); if(d<Math.max(12,20*cam.zoom)&&d<bd){bd=d;best=nd;} }
+    if(best&&best.id!==A.id){ const [bx,by]=w2s(best.wx,best.wy), ok=sp||nodeKm(A,best)<=M.rng; ctx.strokeStyle=ok?'#ff4a3a':'#888';
+      for(let i=0;i<M.R.length;i++){ ctx.globalAlpha=0.35+0.2*i; ctx.beginPath(); ctx.arc(bx,by,M.R[i]*cam.zoom,0,6.283); ctx.stroke(); } ctx.globalAlpha=1;
+      ctx.fillStyle=ok?'#ff8a7a':'#aaa'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.fillText(ok?`${best.name} · 點擊確認`:'超出射程',bx,by-M.R[M.R.length-1]*cam.zoom-6); } }
+  ctx.fillStyle='#ffb0a0'; ctx.font='bold 13px sans-serif'; ctx.textAlign='center'; ctx.fillText(`🎯 ${M.name}瞄準中 — 點擊射程圈內的目標（右鍵/Esc 取消）`,VW/2,56);
+  ctx.restore();
+}
+cv.addEventListener('mousemove',e=>{ if(aim){ const r=cv.getBoundingClientRect(); aimMouse=[e.clientX-r.left,e.clientY-r.top]; } });
+window.addEventListener('keydown',e=>{ if(e.key==='Escape'&&aim){ aim=null; uiDirty=true; } });
+
+/* ============================================================
+   全域防空系統 / 天基武器 / 近地軌道
+   ============================================================ */
+const SAT_MAX=3, SW_MAX=4, SW_COST=2200, SW_LIFE=400, SW_CHARGE=20, SW_CAP=3, AA_R=400;
+MIS.space={name:'天基動能武器',cost:0,pop:0,rng:1e9,spd:1,need:0,R:[70,130,210],fr:[0.8,0.5,0.15],icp:0,icm:0};
+INFRA.aa={name:'全域防空系統',cost:1400,need:18,terr:['plain','coast','mountain','city'],tip:'任意陸地'};
+function aaCover(tn,f){
+  const s=state,T=s.nodes[tn]; let c=0;
+  for(let i=0;i<s.L;i++){ const n=s.nodes[i]; if(n.infra&&n.infra.type==='aa'&&n.infra.done&&n.owner!==f&&Math.hypot(n.wx-T.wx,n.wy-T.wy)<=AA_R) c++; }
+  return c;
+}
+function aaNetTick(){
+  const s=state, aa=[];
+  for(let i=0;i<s.L;i++){ const n=s.nodes[i]; if(n.infra&&n.infra.type==='aa'&&n.infra.done) aa.push(n); }
+  if(!aa.length) return;
+  for(const a of s.armies){
+    if(a.dom!=='air'||a.units<=0) continue; const p=armyPos(a); let c=0;
+    for(const n of aa) if(n.owner!==a.faction&&Math.hypot(n.wx-p[0],n.wy-p[1])<=AA_R) c++;
+    if(c) applyDamage(a,a.val*Math.min(0.4,1-Math.pow(0.95,c)),{});
+  }
+  purge();
+}
+function spaceTick(){
+  const s=state; if(!s.sw) s.sw=[]; if(!s.sats) s.sats=[];
+  for(let i=s.sw.length-1;i>=0;i--){
+    const w=s.sw[i];
+    w.charges=w.charges||0;
+    if(w.charges<SW_CAP){ w.prog++; if(w.prog>=SW_CHARGE){ w.prog=0; w.charges++; if(w.f==='player'&&w.charges===1) log('天基武器已充能，可在近地軌道選擇打擊。','good'); } } else w.prog=0;
+    w.state=w.charges>0?'ready':'charging';
+  }
+  for(const x of s.sats){ if(x.exp!==1e9){ x.exp=1e9; s.sat[x.f]=1e9; } }
+}
+function reSat(f){ const s=state; s.sat[f]=(s.sats||[]).some(x=>x.f===f)?1e9:0; computeVision(); }
+function launchSW(nid,f){
+  f=f||'player'; const s=state, nd=s.nodes[nid];
+  if(!nd.infra||!nd.infra.done||nd.infra.type!=='launch'||nd.owner!==f) return false;
+  if((s.sw||[]).filter(x=>x.f===f).length>=SW_MAX){ if(f==='player') log(`每個勢力最多同時擁有 ${SW_MAX} 枚天基武器。`,'warn'); return false; }
+  if(s.res[f]<SW_COST){ if(f==='player') log('資源不足。','warn'); return false; }
+  s.res[f]-=SW_COST; if(!s.sw) s.sw=[];
+  s.sw.push({id:(s.nextSw=(s.nextSw||0)+1),f,exp:1e9,state:'charging',prog:0,charges:0,a0:Math.random(),lane:Math.floor(Math.random()*3)});
+  blasts.push({x:nd.wx,y:nd.wy,k:'sat',t0:performance.now(),R:60});
+  slog(`${FAC_NAME[f]||f} 發射天基武器（永久在軌）`,'warn');
+  if(f==='player') log('天基武器已入軌。切換到「近地軌道」點擊它進行充能。','good'); return true;
+}
+function destroySat(tid,swId,f,type){
+  type=type||'sat'; const s=state, w=(s.sw||[]).find(x=>x.id===swId);
+  if(!w||w.f!==f||w.state!=='ready') return false;
+  let tgt;
+  if(type==='sw'){ tgt=(s.sw||[]).find(x=>x.id===tid); if(!tgt||tgt.f===f) return false; s.sw=s.sw.filter(x=>x!==tgt); }
+  else { tgt=(s.sats||[]).find(x=>x.id===tid); if(!tgt||tgt.f===f) return false; s.sats=s.sats.filter(x=>x!==tgt); reSat(tgt.f); }
+  w.charges=Math.max(0,(w.charges||0)-1); w.state=w.charges>0?'ready':'charging';
+  slog(`${FAC_NAME[f]||f} 的天基武器擊毀了 ${FAC_NAME[tgt.f]||tgt.f} 的${type==='sw'?'天基武器':'衛星'}`,'bad');
+  if(f==='player'){ orbPend=null; orbMode=null; } return true;
+}
+function fireSpace(swId,tn,f){
+  const s=state, w=(s.sw||[]).find(x=>x.id===swId), T=s.nodes[tn];
+  if(!w||w.f!==f||w.state!=='ready'||!T) return false;
+  w.charges=Math.max(0,(w.charges||0)-1); w.state=w.charges>0?'ready':'charging'; if(!s.mis) s.mis=[];
+  s.mis.push({id:(s.nextMis=(s.nextMis||0)+1),f,k:'space',sx:T.wx,sy:T.wy,tx:T.wx,ty:T.wy,tn,t0:tf(),t1:s.tick+2,dist:0});
+  slog(`${FAC_NAME[f]||f} 的天基武器對 ${T.name} 發動軌道轟炸`,'bad');
+  if(f==='player'){ aim=null; uiDirty=true; log(`🛰 軌道轟炸已發動，目標 ${T.name}。`,'warn'); }
+  else if(s.spectate||exposedTo(tn,'space','player')) log(`⚠ ${FAC_NAME[f]}發動軌道轟炸！目標 ${T.name}，無法攔截！`,'bad');
+  return true;
+}
+function drawSpaceBeam(m,z){
+  const [tx,ty]=w2s(m.tx,m.ty), t=tf(), u=Math.max(0,Math.min(1,(t-m.t0)/(m.t1-m.t0))), Rr=MIS.space.R[2]*z;
+  ctx.save(); ctx.strokeStyle=`rgba(255,80,50,${0.5+0.4*Math.sin(performance.now()/90)})`; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(tx,ty,Rr,0,6.283); ctx.stroke(); ctx.beginPath(); ctx.arc(tx,ty,12,0,6.283); ctx.moveTo(tx-20,ty); ctx.lineTo(tx+20,ty); ctx.moveTo(tx,ty-20); ctx.lineTo(tx,ty+20); ctx.stroke();
+  const hy=ty*u, gr=ctx.createLinearGradient(tx,Math.max(0,hy-ty*0.6),tx,hy+1); gr.addColorStop(0,'rgba(255,200,120,0)'); gr.addColorStop(1,'rgba(255,235,190,.95)');
+  ctx.strokeStyle=gr; ctx.lineWidth=4+4*u; ctx.beginPath(); ctx.moveTo(tx,Math.max(0,hy-ty*0.6)); ctx.lineTo(tx,hy); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(tx,hy,4+3*u,0,6.283); ctx.fill(); ctx.restore();
+}
+/* ---------- 近地軌道視圖 ---------- */
+let orbitView=false, orbSel=null, orbMode=null, orbPend=null, orbSig='', orbHits=[], orbStars=null;
+function orbPos(o,t){
+  const r=VH*(0.82+0.2*o.lane), spd=0.012*(1-o.lane*0.15), u=(((o.a0+t*spd)%1)+1)%1, th=(u-0.5)*1.5;
+  return [VW/2+Math.sin(th)*r, VH*1.5-Math.cos(th)*r];
+}
+function drawSatIcon(x,y,col,sz){
+  ctx.save(); ctx.translate(x,y); ctx.fillStyle='#2a5fa8'; ctx.strokeStyle='#0a1016'; ctx.lineWidth=1;
+  ctx.fillRect(-sz*1.9,-sz*0.35,sz*1.4,sz*0.7); ctx.strokeRect(-sz*1.9,-sz*0.35,sz*1.4,sz*0.7);
+  ctx.fillRect(sz*0.5,-sz*0.35,sz*1.4,sz*0.7); ctx.strokeRect(sz*0.5,-sz*0.35,sz*1.4,sz*0.7);
+  ctx.fillStyle=col; ctx.fillRect(-sz*0.5,-sz*0.55,sz,sz*1.1); ctx.strokeRect(-sz*0.5,-sz*0.55,sz,sz*1.1);
+  ctx.fillStyle='#dfeaf5'; ctx.beginPath(); ctx.arc(0,-sz*0.8,sz*0.25,0,6.283); ctx.fill(); ctx.restore();
+}
+function drawWeaponIcon(x,y,col,sz,w,sel){
+  ctx.save(); ctx.translate(x,y);
+  const glow=w.state==='ready'?0.5+0.5*Math.sin(performance.now()/150):0;
+  if(w.state==='ready'){ const g=ctx.createRadialGradient(0,0,0,0,0,sz*3); g.addColorStop(0,`rgba(255,90,50,${0.5+0.3*glow})`); g.addColorStop(1,'rgba(255,90,50,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,sz*3,0,6.283); ctx.fill(); }
+  ctx.strokeStyle='#0a1016'; ctx.lineWidth=1;
+  ctx.fillStyle='#55606c'; ctx.fillRect(-sz*0.25,sz*0.2,sz*0.5,sz*1.7); ctx.strokeRect(-sz*0.25,sz*0.2,sz*0.5,sz*1.7);
+  ctx.fillStyle=col; ctx.beginPath(); for(let i=0;i<6;i++){ const a=i*1.047; ctx.lineTo(Math.cos(a)*sz,Math.sin(a)*sz); } ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle=w.state==='ready'?'#ff5a3a':'#2a323b'; ctx.beginPath(); ctx.arc(0,0,sz*0.45,0,6.283); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#c33'; ctx.fillRect(-sz*1.8,-sz*0.15,sz*0.7,sz*0.3); ctx.fillRect(sz*1.1,-sz*0.15,sz*0.7,sz*0.3);
+  if(w.state==='charging'){ ctx.strokeStyle='#ffd166'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,sz*1.5,-1.57,-1.57+6.283*w.prog/SW_CHARGE); ctx.stroke(); }
+  if(sel){ ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.setLineDash([4,3]); ctx.beginPath(); ctx.arc(0,0,sz*2,0,6.283); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
+function renderOrbit(){
+  const s=state, t=tf(), W=VW, H=VH, now=performance.now();
+  const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#02030a'); g.addColorStop(1,'#071a35'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  if(!orbStars) orbStars=Array.from({length:150},()=>[Math.random(),Math.random(),Math.random()]);
+  ctx.fillStyle='#fff'; for(const [a,b,c] of orbStars){ ctx.globalAlpha=0.2+0.6*c*(0.6+0.4*Math.sin(now/700+a*40)); ctx.fillRect(a*W,b*H*0.85,1+c*1.4,1+c*1.4); } ctx.globalAlpha=1;
+  const cx=W/2, cy=H*1.5, Re=H*0.62;
+  const ag=ctx.createRadialGradient(cx,cy,Re*0.97,cx,cy,Re*1.1); ag.addColorStop(0,'rgba(90,170,255,.55)'); ag.addColorStop(1,'rgba(90,170,255,0)'); ctx.fillStyle=ag; ctx.beginPath(); ctx.arc(cx,cy,Re*1.1,0,6.283); ctx.fill();
+  const eg=ctx.createRadialGradient(cx,cy-Re*0.4,Re*0.1,cx,cy,Re); eg.addColorStop(0,'#1d6fb5'); eg.addColorStop(0.7,'#0d3c6d'); eg.addColorStop(1,'#061c38'); ctx.fillStyle=eg; ctx.beginPath(); ctx.arc(cx,cy,Re,0,6.283); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,Re,0,6.283); ctx.clip(); ctx.fillStyle='rgba(70,150,90,.55)';
+  for(let i=0;i<7;i++){ const a=-1.9+i*0.55+((now/60000)%1)*0.5, rr=Re*(0.9+0.02*i); ctx.beginPath(); ctx.ellipse(cx+Math.sin(a)*rr,cy-Math.cos(a)*rr+8,26+i*7,10+i*2,a,0,6.283); ctx.fill(); }
+  ctx.restore();
+  for(let l=0;l<3;l++){ const r=H*(0.82+0.2*l); ctx.strokeStyle='rgba(130,180,240,.22)'; ctx.setLineDash([6,8]); ctx.lineWidth=1; ctx.beginPath(); ctx.arc(cx,cy,r,-Math.PI/2-0.85,-Math.PI/2+0.85); ctx.stroke(); }
+  ctx.setLineDash([]);
+  orbHits=[]; const sats=s.sats||[], sws=s.sw||[];
+  const facs=PLAYABLE.filter(f=>sats.some(o=>o.f===f)||sws.some(w=>w.f===f));
+  const nF=facs.length, colW=Math.min(170,(W-60)/Math.max(1,nF)), x0=W/2-colW*nF/2, pitch=Math.max(46,Math.min(66,(H*0.86-170)/7));
+  ctx.textAlign='center';
+  facs.forEach((fc,ci)=>{
+    const cxx=x0+colW*(ci+0.5), col=FAC_COLOR[fc]||'#aaa';
+    ctx.fillStyle=col; ctx.font='bold 12px sans-serif'; ctx.fillText(FAC_NAME[fc]||fc,cxx,92); ctx.font='11px sans-serif';
+    ctx.strokeStyle='rgba(120,170,230,.18)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(cxx-colW/2+6,100); ctx.lineTo(cxx+colW/2-6,100); ctx.stroke();
+    let row=0;
+    for(const o of sats.filter(x=>x.f===fc)){ const x=cxx, y=130+row*pitch; row++;
+      const pk=orbPend==='sat:'+o.id;
+      if(orbMode==='kill'&&fc!=='player'){ ctx.strokeStyle=`rgba(255,80,60,${0.5+0.4*Math.sin(now/120)})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,20,0,6.283); ctx.stroke(); }
+      if(pk){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,24,0,6.283); ctx.stroke(); }
+      drawSatIcon(x,y,col,7); ctx.fillStyle=col; ctx.fillText('衛星',x,y+22); orbHits.push({x,y,type:'sat',id:o.id,f:fc}); }
+    for(const w of sws.filter(x=>x.f===fc)){ const x=cxx, y=130+row*pitch; row++;
+      const pk=orbPend==='sw:'+w.id;
+      if(orbMode==='kill'&&fc!=='player'){ ctx.strokeStyle=`rgba(255,80,60,${0.5+0.4*Math.sin(now/120)})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,24,0,6.283); ctx.stroke(); }
+      if(pk){ ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,28,0,6.283); ctx.stroke(); }
+      drawWeaponIcon(x,y,col,9,w,orbSel===w.id); ctx.fillStyle=col; ctx.fillText(`天基武器 ⚡${w.charges||0}/${SW_CAP}${(w.charges||0)<SW_CAP?' · '+Math.round(w.prog/SW_CHARGE*100)+'%':''}`,x,y+28); orbHits.push({x,y,type:'sw',id:w.id,f:fc}); }
+  });
+  ctx.fillStyle='#9fd0ff'; ctx.font='bold 14px sans-serif'; ctx.fillText('近地軌道',W/2,34);
+  ctx.fillStyle='#6f8fb0'; ctx.font='11px sans-serif'; ctx.fillText(sats.length||sws.length?'點擊己方天基武器選取；「摧毀」模式下點擊其他勢力的衛星或天基武器作為目標':'軌道上尚無衛星或天基武器——在火箭發射場發射',W/2,52);
+  updateOrbPanel();
+}
+function orbitClick(sx,sy){
+  let best=null,bd=22;
+  for(const h of orbHits){ const d=Math.hypot(h.x-sx,h.y-sy); if(d<bd){ bd=d; best=h; } }
+  if(!best) return;
+  if(orbMode==='kill'&&best.f!=='player'){ orbPend=best.type+':'+best.id; }
+  else if(best.type==='sw'&&best.f==='player'){ orbSel=best.id; orbMode=null; orbPend=null; }
+}
+function updateOrbPanel(){
+  const p=document.getElementById('orbPanel'); if(!p) return; const s=state;
+  const w=(s.sw||[]).find(x=>x.id===orbSel&&x.f==='player');
+  if(!w){ orbSel=null; orbMode=null; orbPend=null; }
+  let h='';
+  if(!w) h=`<div style="font-size:12px;color:#9fd0ff">己方天基武器 ${(s.sw||[]).filter(x=>x.f==='player').length} 枚 · 己方衛星 ${(s.sats||[]).filter(x=>x.f==='player').length} 顆</div><div style="font-size:11px;color:#6f8fb0">請點擊己方天基武器。</div>`;
+  else if(w.state==='charging') h=`<div style="font-size:12px;color:#ffd166">自動充能中 ${w.prog}/${SW_CHARGE}（每 ${SW_CHARGE}t +1 次，最多 ${SW_CAP}）</div>`;
+  else if(orbMode==='kill') h=`<div style="font-size:12px;color:#ff9a8a">點選一個敵方衛星或天基武器${orbPend?'，再按確認':''}</div><button class="mini pri" data-oa="confirmkill" ${orbPend?'':'disabled'}>確認摧毀</button><button class="mini" data-oa="cancel">取消</button>`;
+  else h=`<div style="font-size:12px;color:#7fe08a">可用 ⚡${w.charges}/${SW_CAP} 次 · 每 ${SW_CHARGE}t 自動 +1</div><button class="mini pri" data-oa="killsat">🛰 摧毀敵方衛星／天基武器</button><button class="mini pri" data-oa="bomb" style="background:#7a1d14">☄ 軌道轟炸（不可攔截）</button>`;
+  if(h!==orbSig){ orbSig=h; p.innerHTML=h; }
+}
+function toggleOrbit(){
+  orbitView=!orbitView; const b=document.getElementById('btnOrbit'), p=document.getElementById('orbPanel');
+  if(b) b.textContent=orbitView?'🌍 返回世界地圖':'🛰 近地軌道'; if(p) p.style.display=orbitView?'flex':'none';
+  orbSig=''; if(orbitView) aim=null;
+}
+(function(){
+  const w=document.getElementById('canvasWrap'); if(!w) return;
+  const b=document.createElement('button'); b.id='btnOrbit'; b.textContent='🛰 近地軌道';
+  b.style.cssText='position:absolute;top:10px;left:46px;z-index:30;padding:5px 10px;background:#12263a;color:#9fd0ff;border:1px solid #2a4a68;border-radius:5px;cursor:pointer;font-size:12px';
+  b.onclick=toggleOrbit; w.appendChild(b);
+  const p=document.createElement('div'); p.id='orbPanel';
+  p.style.cssText='position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:30;display:none;gap:10px;align-items:center;background:rgba(8,16,28,.9);border:1px solid #2a4a68;border-radius:8px;padding:8px 14px;color:#cfe3f7';
+  p.onclick=e=>{
+    const a=e.target.dataset&&e.target.dataset.oa; if(!a) return; const s=state;
+    const w2=(s.sw||[]).find(x=>x.id===orbSel&&x.f==='player'); if(!w2) return;
+    if(a==='charge'){ w2.state='charging'; w2.prog=0; }
+    else if(a==='killsat'){ orbMode='kill'; orbPend=null; }
+    else if(a==='cancel'){ orbMode=null; orbPend=null; }
+    else if(a==='confirmkill'&&orbPend){ const pp=orbPend.split(':'); destroySat(+pp[1],w2.id,'player',pp[0]); orbMode=null; orbPend=null; }
+    else if(a==='bomb'){ const id=w2.id; toggleOrbit(); aim={nid:null,k:'space',aid:null,sw:id}; log('軌道轟炸瞄準中：在世界地圖點選任意目標（右鍵/Esc 取消）。','warn'); }
+    orbSig='';
+  };
+  w.appendChild(p);
+})();
+/* ---------- AI：核潛艇 / 天基武器 ---------- */
+function aiSpace(f,ln){
+  const s=state; if(!s.sw) s.sw=[]; if(!s.sats) s.sats=[];
+  const mine=s.sw.filter(w=>w.f===f);
+  if(!s.swCd) s.swCd={};
+  if(mine.length<SW_MAX && ln && s.res[f]>=SW_COST+1500 && !(s.swCd[f]>s.tick)){ if(launchSW(ln.id,f)) s.swCd[f]=s.tick+250; }
+  for(const w of mine){
+    if(w.state!=='ready') continue;
+    const es=s.sats.filter(x=>x.f!==f);
+    if(es.length){ destroySat(es[0].id,w.id,f); continue; }
+    const ew=s.sw.filter(x=>x.f!==f);
+    if(ew.length&&Math.random()<0.5){ destroySat(ew[0].id,w.id,f,'sw'); continue; }
+    let T=null; for(let i=0;i<s.L;i++){ const n=s.nodes[i]; if(n.infra&&n.infra.done&&n.infra.type!=='aa'&&n.owner!==f&&n.owner!=='neutral'&&exposedTo(i,'space',f)===0){ T=n; break; } }
+    if(T) fireSpace(w.id,T.id,f);
+  }
+}
+function aiSubs(f,own,R,canSave,hasEco){
+  const s=state, ports=own.filter(i=>s.lk[i].length);
+  const subs=s.armies.filter(a=>a.faction===f&&a.eq.nsub>0&&a.units>0);
+  if(!subs.length && ports.length && hasEco && own.length>=20){
+    if(R>=EQ.nsub.cost+900 && s.pop[f]+POP_DEBT>=EQ.nsub.pop){
+      const pn=ports[Math.floor(Math.random()*ports.length)];
+      s.res[f]-=EQ.nsub.cost; s.pop[f]-=EQ.nsub.pop; createArmy(f,s.lk[pn][0],{nsub:1},FAC_NAME[f]+'·核潛艇');
+    } else if(canSave && own.length>=25) s.aiGoal[f]=Math.max(s.aiGoal[f]||0,EQ.nsub.cost+900);
+  }
+  for(const a of subs){
+    const tot=a.msl?Object.values(a.msl).reduce((x,y)=>x+y,0):0;
+    if(a.from!=null) continue;
+    if(subInPort(a) && !a.mq && tot<a.eq.nsub*4){
+      const r=s.res[f], hn=a.msl&&a.msl.nuke>0; let k=null;
+      if(!hn && r>=MIS.nuke.cost+300) k='nuke'; else if(r>=MIS.bal.cost+600) k='bal'; else if(r>=MIS.tac.cost+400) k='tac';
+      if(k) queueSubMissile(a.id,k,f);
+    }
+    if(tot>0){
+      const p=armyPos(a);
+      if(aiFire(f,{id:-1,wx:p[0],wy:p[1],missiles:a.msl},a.id)) continue;
+      if((a.msl.nuke>0||tot>=2) && !a.mq){
+        let best=null,bd=1e9;
+        for(let i=0;i<s.L;i++){ const n=s.nodes[i]; if(n.owner===f||n.owner==='neutral') continue; const d=Math.hypot(n.wx-p[0],n.wy-p[1]); if(d<bd){ bd=d; best=n; } }
+        if(best){ let sea=null,sd=1e9; for(let j=s.L;j<s.nodes.length;j++){ const q=s.nodes[j], d=Math.hypot(q.wx-best.wx,q.wy-best.wy); if(d<sd){ sd=d; sea=j; } }
+          if(sea!=null&&sea!==a.node) orderMove(a,sea); }
+      }
+    } else if(!subInPort(a) && ports.length && !a.mq){
+      orderMove(a,s.lk[ports[0]][0]);
+    }
+  }
+}
+
+/* ============================================================
+   設定面板
+   ============================================================ */
+let cfg={fx:true,aaOwn:true,aaEnemy:true,merge:false};
+try{ const c=JSON.parse(localStorage.getItem('wf_cfg')||'null'); if(c) Object.assign(cfg,c); }catch(e){}
+fxOn=!!cfg.fx;
+function saveCfg(){ try{ localStorage.setItem('wf_cfg',JSON.stringify(cfg)); }catch(e){} }
+(function(){
+  const btn=document.getElementById('btnSet'); if(!btn) return;
+  const p=document.createElement('div'); p.id='setPanel';
+  p.style.cssText='position:fixed;top:46px;right:10px;z-index:80;width:250px;display:none;background:rgba(8,16,24,.96);border:1px solid #2a4a68;border-radius:8px;padding:10px 12px;color:#cfe3f7;font-size:12px;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+  const rows=[
+    ['fx','視覺特效','戰鬥、爆炸等動畫'],
+    ['aaOwn','己方防空範圍圈','顯示己方全域防空系統覆蓋圈'],
+    ['aaEnemy','敵方防空範圍圈','顯示其他勢力的防空覆蓋圈'],
+    ['merge','合併敵方堆疊部隊','其他勢力同一節點、同一勢力的多支部隊合併顯示為一個標記']
+  ];
+  p.innerHTML='<div style="font-weight:bold;color:#7fa8cc;margin-bottom:6px">設定</div>'+rows.map(r=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;cursor:pointer"><input type="checkbox" data-k="${r[0]}" style="margin-top:2px"><span>${r[1]}<br><span style="color:#6f8296;font-size:10px">${r[2]}</span></span></label>`).join('');
+  document.body.appendChild(p);
+  const sync=()=>{ p.querySelectorAll('input').forEach(i=>{ i.checked=!!cfg[i.dataset.k]; }); };
+  sync();
+  p.addEventListener('change',e=>{
+    const k=e.target.dataset&&e.target.dataset.k; if(!k) return;
+    cfg[k]=e.target.checked; if(k==='fx'){ fxOn=cfg.fx; fx.length=0; } saveCfg(); uiDirty=true;
+  });
+  btn.addEventListener('click',e=>{ e.stopPropagation(); sync(); p.style.display=p.style.display==='block'?'none':'block'; });
+  document.addEventListener('click',e=>{ if(p.style.display==='block'&&!p.contains(e.target)&&e.target!==btn) p.style.display='none'; });
+})();
+
+function toggleSide(){
+  const sb=$('sidebar'); const c=sb.classList.toggle('collapsed');
+  $('btnSide').textContent=c?'▶ 展開面板':'◀ 收合面板'; $('sideTab').textContent=c?'▶':'◀';
+  resize(); uiDirty=true;
+}
+$('btnSide').addEventListener('click',toggleSide);
+$('sideTab').addEventListener('click',toggleSide);
 $('btnPause').addEventListener('click',()=>{
   paused=!paused; $('btnPause').textContent=paused?'繼續':'暫停'; updateTopbar();
 });
 $('btnSpeed').addEventListener('click',()=>{
-  speedMul=speedMul===1?2:speedMul===2?4:1;
+  speedMul=speedMul===1?2:speedMul===2?4:speedMul===4?8:1;
   $('btnSpeed').textContent='速度 '+speedMul+'x';
-});
-$('btnFx').addEventListener('click',()=>{
-  fxOn=!fxOn; fx.length=0; $('btnFx').textContent='特效:'+(fxOn?'開':'關');
 });
 let _setupPrevPause=false;
 function openSetup(){
@@ -2347,11 +4281,17 @@ function closeSetup(){
 }
 function confirmSetup(){
   const n=+$('aiCnt').value;
+  const spec=document.querySelector('input[name=gmode]:checked').value==='spec';
   $('setupModal').style.display='none';
   paused=false; $('btnPause').textContent='暫停';
-  startSetup(n); rebuildSidebar();
+  startSetup(n,spec); rebuildSidebar();
 }
 $('aiCnt').addEventListener('input',()=>{ $('aiCntLbl').textContent=$('aiCnt').value; });
+for(const r of document.querySelectorAll('input[name=gmode]')) r.addEventListener('change',()=>{
+  const spec=document.querySelector('input[name=gmode]:checked').value==='spec';
+  $('aiCnt').min=spec?2:1; if(spec && +$('aiCnt').value<2){ $('aiCnt').value=2; $('aiCntLbl').textContent='2'; }
+  $('setupHint').textContent=spec?'AI 觀戰：生成地圖後，依序為每個 AI 在陸地上點擊起始點（或按「其餘隨機」）。觀戰時沒有迷霧，可看見全圖。':'按「生成地圖」後，在地圖上點擊任意陸地節點作為你的起始落點。AI 會自動散佈在離你最遠的位置。開局只看得到自己部隊所在點與外延一格，其餘為戰爭迷霧。';
+});
 $('btnNew').addEventListener('click',openSetup);
 
 /* ============================================================
